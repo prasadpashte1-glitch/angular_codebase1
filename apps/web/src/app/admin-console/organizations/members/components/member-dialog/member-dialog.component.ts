@@ -1,7 +1,7 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
 import { Component, Inject, OnDestroy } from "@angular/core";
-import { FormBuilder, Validators } from "@angular/forms";
+import { AbstractControl, FormBuilder, Validators } from "@angular/forms";
 import {
   combineLatest,
   firstValueFrom,
@@ -127,9 +127,11 @@ export class MemberDialogComponent implements OnDestroy {
   protected organization$: Observable<Organization>;
   protected collectionAccessItems: AccessItemView[] = [];
   protected groupAccessItems: AccessItemView[] = [];
+  protected readonly isValidEmail = (email: string): boolean =>
+    Validators.email({ value: email } as AbstractControl) === null;
   protected tabIndex: MemberDialogTab;
   protected formGroup = this.formBuilder.group({
-    emails: [""],
+    emails: [[] as string[]],
     type: OrganizationUserType.User,
     externalId: this.formBuilder.control({ value: "", disabled: true }),
     ssoExternalId: this.formBuilder.control({ value: "", disabled: true }),
@@ -540,7 +542,7 @@ export class MemberDialogComponent implements OnDestroy {
   }
 
   private async handleInviteUsers(userView: OrganizationUserAdminView, organization: Organization) {
-    const emails = [...new Set(this.formGroup.value.emails.trim().split(/\s*,\s*/))];
+    const emails = [...new Set(this.formGroup.value.emails as string[])];
 
     await this.userService.invite(emails, userView);
 
