@@ -31,6 +31,7 @@ import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { PhishingDetectionSettingsServiceAbstraction } from "@bitwarden/common/dirt/services/abstractions/phishing-detection-settings.service.abstraction";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { PinServiceAbstraction } from "@bitwarden/common/key-management/pin/pin.service.abstraction";
+import { SharedUnlockSettingsService } from "@bitwarden/common/key-management/shared-unlock";
 import { VaultTimeoutSettingsService } from "@bitwarden/common/key-management/vault-timeout";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { EnvironmentService } from "@bitwarden/common/platform/abstractions/environment.service";
@@ -112,6 +113,7 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
   biometricUnavailabilityReason: string;
   showChangeMasterPass = true;
   pinEnabled$: Observable<boolean> = of(true);
+  readonly sharedUnlockDescriptionKey: string;
   protected readonly loading = signal(true);
 
   form = this.formBuilder.group({
@@ -120,6 +122,7 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
     biometric: false,
     enableAutoBiometricsPrompt: true,
     enablePhishingDetection: true,
+    allowSharingUnlockState: true,
   });
 
   protected showAccountSecurityNudge$: Observable<boolean> =
@@ -131,6 +134,7 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
     );
 
   protected readonly phishingDetectionAvailable$: Observable<boolean>;
+  protected readonly sharedUnlockFeatureEnabled$: Observable<boolean>;
   protected readonly multiClientPasswordManagement$: Observable<boolean>;
 
   protected refreshTimeoutSettings$ = new BehaviorSubject<void>(undefined);
@@ -160,13 +164,29 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
     private validationService: ValidationService,
     private logService: LogService,
     private phishingDetectionSettingsService: PhishingDetectionSettingsServiceAbstraction,
+    private sharedUnlockSettingsService: SharedUnlockSettingsService,
   ) {
+    this.sharedUnlockDescriptionKey = this.getSharedUnlockDescriptionKey();
+
     this.multiClientPasswordManagement$ = this.configService.getFeatureFlag$(
       FeatureFlag.PM32413_MultiClientPasswordManagement,
     );
 
     // Check if user phishing detection available
     this.phishingDetectionAvailable$ = this.phishingDetectionSettingsService.available$;
+    this.sharedUnlockFeatureEnabled$ = this.configService.getFeatureFlag$(FeatureFlag.SharedUnlock);
+  }
+
+  private getSharedUnlockDescriptionKey(): string {
+    if (this.platformUtilsService.isSafari()) {
+      return "sharedUnlockDescriptionSafari";
+    }
+
+    if (this.platformUtilsService.isFirefox()) {
+      return "sharedUnlockDescriptionFirefox";
+    }
+
+    return "sharedUnlockDescription";
   }
 
   async ngOnInit() {
@@ -195,6 +215,9 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
         this.biometricStateService.promptAutomatically$,
       ),
       enablePhishingDetection: await firstValueFrom(this.phishingDetectionSettingsService.enabled$),
+      allowSharingUnlockState: await firstValueFrom(
+        this.sharedUnlockSettingsService.allowSharingUnlockState$(activeAccount.id),
+      ),
     };
     this.form.patchValue(initialValues, { emitEvent: false });
     this.loading.set(false);
@@ -299,6 +322,16 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
         concatMap(async (enabled) => {
           const userId = await firstValueFrom(this.accountService.activeAccount$.pipe(getUserId));
           await this.phishingDetectionSettingsService.setEnabled(userId, enabled);
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+
+    this.form.controls.allowSharingUnlockState.valueChanges
+      .pipe(
+        concatMap(async (enabled) => {
+          const userId = await firstValueFrom(this.accountService.activeAccount$.pipe(getUserId));
+          await this.sharedUnlockSettingsService.setAllowSharingUnlockState(enabled, userId);
         }),
         takeUntil(this.destroy$),
       )
@@ -492,6 +525,14 @@ export class AccountSecurityComponent implements OnInit, OnDestroy {
 
     await Promise.all([waitForUserDialogPromise(), biometricsPromise()]);
     return setupResult;
+  }
+
+  async updateAllowSharingUnlockState(enabled: boolean) {
+    const userId = await firstValueFrom(this.accountService.activeAccount$.pipe(getUserId));
+    await this.sharedUnlockSettingsService.setAllowSharingUnlockState(enabled, userId);
+    if (!enabled) {
+      await this.vaultTimeoutSettingsService.clearVaultTimeoutSuppression(userId);
+    }
   }
 
   async updateAutoBiometricsPrompt() {

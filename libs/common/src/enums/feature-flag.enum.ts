@@ -86,6 +86,9 @@ export enum FeatureFlag {
   WebAuthnRelatedOrigins = "pm-30529-webauthn-related-origins",
   ElectronStorageCache = "pm-32783-electron-storage-cache",
 
+  /* Innovation Sprint */
+  SharedUnlock = "innovation-sprint-shared-unlock",
+
   /* Desktop */
   DesktopUiMigrationMilestone3 = "desktop-ui-migration-milestone-3",
   DesktopUiMigrationMilestone4 = "desktop-ui-migration-milestone-4",
@@ -180,6 +183,9 @@ export const DefaultFeatureFlagValue = {
   [FeatureFlag.ContentScriptIpcChannelFramework]: FALSE,
   [FeatureFlag.WebAuthnRelatedOrigins]: FALSE,
   [FeatureFlag.ElectronStorageCache]: FALSE,
+
+  /* Innovation Sprint */
+  [FeatureFlag.SharedUnlock]: true,
 
   /* Desktop */
   [FeatureFlag.DesktopUiMigrationMilestone3]: FALSE,

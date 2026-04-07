@@ -47,4 +47,5 @@ export class ForegroundLockService implements LockService {
   }
 
   async runPlatformOnLockActions(): Promise<void> {}
+  async registerOnLockAction(action: (userId: UserId) => Promise<void>): Promise<void> {}
 }
