@@ -6272,6 +6272,23 @@
   "sendControlsExemption": {
     "message": "Organization members that can manage the organization's policies are exempt from this policy's enforcement."
   },
+  "sendRestrictSendType": {
+    "message": "Restrict Send type",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "sendRestrictSendTypeDescription": {
+    "message": "Restrict which type of Send members can create.",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "sendRestrictSendTypeNoRestriction": {
+    "message": "No restriction"
+  },
+  "sendRestrictSendTypeTextOnly": {
+    "message": "Text only"
+  },
+  "sendRestrictSendTypeFileOnly": {
+    "message": "File only"
+  },
   "sendOptions": {
     "message": "Send options",
     "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."

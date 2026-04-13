@@ -1,5 +1,5 @@
 import { inject, Injectable } from "@angular/core";
-import { combineLatest, map, Observable, shareReplay, switchMap } from "rxjs";
+import { combineLatest, map, Observable, of, shareReplay, switchMap } from "rxjs";
 
 import { PolicyService } from "@bitwarden/common/admin-console/abstractions/policy/policy.service.abstraction";
 import { PolicyType } from "@bitwarden/common/admin-console/enums";
@@ -7,6 +7,7 @@ import { AccountService } from "@bitwarden/common/auth/abstractions/account.serv
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
+import { SendType } from "@bitwarden/common/tools/send/types/send-type";
 
 /**
  * Service for evaluating Send-related policy restrictions for the current user.
@@ -71,6 +72,31 @@ export class SendPolicyService {
             .policiesByType$(PolicyType.SendOptions, userId)
             .pipe(map((policies) => policies?.some((p) => p.data?.disableHideEmail) ?? false)),
     ),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  /**
+   * Emits the only allowed `SendType` when a "restrict send type" policy is active,
+   * or `null` when no restriction is in effect.
+   *   - `SendType.Text` → user may only create Text sends.
+   *   - `SendType.File` → user may only create File sends.
+   *   - `null` → no restriction (both types allowed).
+   */
+  readonly restrictedSendType$: Observable<SendType | null> = this.flagAndUser$.pipe(
+    switchMap(([sendControlsEnabled, userId]) => {
+      if (!sendControlsEnabled) {
+        return of(null);
+      }
+      return this.policyService.policiesByType$(PolicyType.SendControls, userId).pipe(
+        map((policies) => {
+          const policy = policies?.find((p) => p.data?.restrictSendType != null);
+          if (!policy) {
+            return null;
+          }
+          return policy.data.restrictSendType as SendType;
+        }),
+      );
+    }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 }

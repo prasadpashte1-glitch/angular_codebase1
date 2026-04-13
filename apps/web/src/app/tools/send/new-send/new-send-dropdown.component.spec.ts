@@ -50,7 +50,10 @@ describe("NewSendDropdownComponent", () => {
         { provide: SendService, useValue: mockSendService },
         { provide: PremiumUpgradePromptService, useValue: mockPremiumUpgradePromptService },
         { provide: SendApiService, useValue: mockSendApiService },
-        { provide: SendPolicyService, useValue: { disableSend$: of(false) } },
+        {
+          provide: SendPolicyService,
+          useValue: { disableSend$: of(false), restrictedSendType$: of(null) },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(NewSendDropdownComponent);

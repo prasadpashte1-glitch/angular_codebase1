@@ -29,4 +29,16 @@
     />
     <bit-label>{{ "disableHideEmail" | i18n }}</bit-label>
   </bit-form-control>
+  <h3 bitTypography="h3" class="tw-mt-4">{{ "sendRestrictSendType" | i18n }}</h3>
+  <p class="tw-text-muted">{{ "sendRestrictSendTypeDescription" | i18n }}</p>
+  <bit-form-field>
+    <bit-label>{{ "sendRestrictSendType" | i18n }}</bit-label>
+    <bit-select formControlName="restrictSendType" [disabled]="!enabled.value">
+      <bit-option
+        *ngFor="let option of restrictSendTypeOptions()"
+        [value]="option.value"
+        [label]="option.label"
+      ></bit-option>
+    </bit-select>
+  </bit-form-field>
 </div>

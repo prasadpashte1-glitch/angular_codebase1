@@ -1,4 +1,5 @@
-import { Component, Input } from "@angular/core";
+import { Component, inject, Input } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import { firstValueFrom, Observable, of, switchMap, lastValueFrom } from "rxjs";
 
 import { PremiumBadgeComponent } from "@bitwarden/angular/billing/components/premium-badge";
@@ -13,6 +14,7 @@ import {
   DefaultSendFormConfigService,
   SendAddEditDialogComponent,
   SendItemDialogResult,
+  SendPolicyService,
 } from "@bitwarden/send-ui";
 
 import { SendSuccessDrawerDialogComponent } from "../shared";
@@ -56,6 +58,11 @@ export class NewSendDropdownComponent {
     );
   }
 
+  private readonly sendPolicyService = inject(SendPolicyService);
+  protected readonly restrictedSendType = toSignal(this.sendPolicyService.restrictedSendType$, {
+    initialValue: null,
+  });
+
   /**
    * Opens the SendAddEditComponent for a new Send with the provided type.
    * If has user does not have premium access and the type is File do nothing the PremiumBadgeComponent will handle the flow.
@@ -80,6 +87,16 @@ export class NewSendDropdownComponent {
       }
     } else {
       SendAddEditDialogComponent.open(this.dialogService, { formConfig });
+    }
+  }
+
+  /**
+   * Called when the send type is restricted — directly creates the allowed type.
+   */
+  async onRestrictedClick() {
+    const type = this.restrictedSendType();
+    if (type != null) {
+      await this.createSend(type);
     }
   }
 }
