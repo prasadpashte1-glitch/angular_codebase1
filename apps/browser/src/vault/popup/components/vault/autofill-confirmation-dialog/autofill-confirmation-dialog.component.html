@@ -1,6 +1,13 @@
 <bit-dialog [title]="dialogTitle()">
   <div bitDialogContent>
-    <p bitTypography="body2">{{ dialogBody() }}</p>
+    @if (isNeverStrategy() && currentUrlMatchesSavedUri()) {
+      <p bitTypography="body2">
+        {{ "uriMatchNeverDescPart1" | i18n }}<strong>{{ "uriMatchNeverBold" | i18n }}</strong
+        >{{ "uriMatchNeverDescPart2" | i18n }}
+      </p>
+    } @else {
+      <p bitTypography="body2">{{ dialogBody() }}</p>
+    }
     @if (formattedSavedUrls().length === 1) {
       <p class="tw-text-muted tw-text-xs tw-uppercase tw-mt-4 tw-font-medium">
         {{ "savedWebsite" | i18n }}
