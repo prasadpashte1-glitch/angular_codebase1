@@ -12,7 +12,9 @@ import { AccountService } from "@bitwarden/common/auth/abstractions/account.serv
 import { getUserId } from "@bitwarden/common/auth/services/account.service";
 import { BillingAccountProfileStateService } from "@bitwarden/common/billing/abstractions/account/billing-account-profile-state.service";
 import { EventCollectionService, EventType } from "@bitwarden/common/dirt/event-logs";
+import { FeatureFlag } from "@bitwarden/common/enums/feature-flag.enum";
 import { EncryptService } from "@bitwarden/common/key-management/crypto/abstractions/encrypt.service";
+import { BankAccountExport } from "@bitwarden/common/models/export/bank-account.export";
 import { CardExport } from "@bitwarden/common/models/export/card.export";
 import { CipherExport } from "@bitwarden/common/models/export/cipher.export";
 import { CollectionExport } from "@bitwarden/common/models/export/collection.export";
@@ -23,6 +25,7 @@ import { LoginUriExport } from "@bitwarden/common/models/export/login-uri.export
 import { LoginExport } from "@bitwarden/common/models/export/login.export";
 import { SecureNoteExport } from "@bitwarden/common/models/export/secure-note.export";
 import { ErrorResponse } from "@bitwarden/common/models/response/error.response";
+import { ConfigService } from "@bitwarden/common/platform/abstractions/config/config.service";
 import { getById } from "@bitwarden/common/platform/misc";
 import { Utils } from "@bitwarden/common/platform/misc/utils";
 import { CipherId, OrganizationId, UserId } from "@bitwarden/common/types/guid";
@@ -66,6 +69,7 @@ export class GetCommand extends DownloadCommand {
     private accountProfileService: BillingAccountProfileStateService,
     private accountService: AccountService,
     private cliRestrictedItemTypesService: CliRestrictedItemTypesService,
+    private configService: ConfigService,
   ) {
     super(encryptService, apiService);
   }
@@ -140,6 +144,10 @@ export class GetCommand extends DownloadCommand {
       return Response.notFound();
     }
 
+    const isNewItemEnabled = await this.configService.getFeatureFlag(
+      FeatureFlag.PM32009NewItemTypes,
+    );
+
     if (Array.isArray(decCipher)) {
       // Apply restricted ciphers filter
       decCipher = await this.cliRestrictedItemTypesService.filterRestrictedCiphers(decCipher);
@@ -147,6 +155,8 @@ export class GetCommand extends DownloadCommand {
       if (decCipher.length === 0) {
         return Response.error("Access to this item type is restricted by organizational policy.");
       }
+
+      decCipher = decCipher.filter((c) => isNewItemEnabled || c.type !== CipherType.BankAccount);
 
       if (filter != null) {
         decCipher = decCipher.filter(filter);
@@ -166,6 +176,10 @@ export class GetCommand extends DownloadCommand {
         await this.cliRestrictedItemTypesService.isCipherRestricted(decCipher);
       if (isCipherRestricted) {
         return Response.error("Access to this item type is restricted by organizational policy.");
+      }
+
+      if (!isNewItemEnabled && decCipher.type === CipherType.BankAccount) {
+        return Response.notFound();
       }
 
       // Apply filter if provided to single cipher
@@ -578,6 +592,16 @@ export class GetCommand extends DownloadCommand {
       case "item.securenote":
         template = SecureNoteExport.template();
         break;
+      case "item.bankaccount": {
+        const newItemTypesEnabled = await firstValueFrom(
+          this.configService.getFeatureFlag$(FeatureFlag.PM32009NewItemTypes),
+        );
+        if (!newItemTypesEnabled) {
+          return Response.badRequest("Bank account item type is not available.");
+        }
+        template = BankAccountExport.template();
+        break;
+      }
       case "folder":
         template = FolderExport.template();
         break;
