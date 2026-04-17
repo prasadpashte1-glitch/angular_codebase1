@@ -10,11 +10,9 @@ import {
   input,
   booleanAttribute,
   ElementRef,
-  DestroyRef,
   computed,
   signal,
   AfterViewInit,
-  NgZone,
 } from "@angular/core";
 import { toObservable } from "@angular/core/rxjs-interop";
 import { combineLatest, switchMap } from "rxjs";
@@ -28,7 +26,7 @@ import { SpinnerComponent } from "../../spinner";
 import { TypographyDirective } from "../../typography/typography.directive";
 import { hasScrollableContent$ } from "../../utils/";
 import { hasScrolledFrom } from "../../utils/has-scrolled-from";
-import { DialogRef } from "../dialog.service";
+import { DialogRef } from "../dialog-ref";
 import { DialogCloseDirective } from "../directives/dialog-close.directive";
 import { DialogTitleContainerDirective } from "../directives/dialog-title-container.directive";
 import { DrawerService } from "../drawer.service";
@@ -79,9 +77,6 @@ export const drawerSizeToWidthRem: Record<string, number> = {
   hostDirectives: [{ directive: AutofocusFallbackDirective }],
 })
 export class DialogComponent implements AfterViewInit {
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly ngZone = inject(NgZone);
-  private readonly el = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly drawerService = inject(DrawerService);
   private readonly autofocusFallback = inject(AutofocusFallbackDirective, { host: true });
 
@@ -184,6 +179,19 @@ export class DialogComponent implements AfterViewInit {
 
     return [...baseClasses, this.width(), ...sizeClasses, ...animationClasses];
   });
+
+  /** True when this dialog is a drawer and there is a previous entry in the stack to go back to. */
+  protected readonly isStacked = computed(
+    () => this.dialogRef?.isDrawer === true && this.drawerService.stackDepth() > 1,
+  );
+
+  protected closeDialog(): void {
+    if (this.dialogRef?.isDrawer) {
+      this.drawerService.closeAll();
+    } else {
+      this.dialogRef?.close();
+    }
+  }
 
   handleEsc(event: Event) {
     if (!this.dialogRef?.disableClose) {

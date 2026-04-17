@@ -1,10 +1,27 @@
-import { Portal } from "@angular/cdk/portal";
-import { Injectable, signal } from "@angular/core";
+import { Injectable, computed, inject, signal } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { NavigationEnd, Router } from "@angular/router";
+import { distinctUntilChanged, filter, map, startWith } from "rxjs";
 
+import { DrawerRef } from "./dialog-ref";
+
+/**
+ * @internal
+ *
+ * Controls the drawer stack.
+ *
+ * External consumers should use `DialogService.openDrawer`.
+ */
 @Injectable({ providedIn: "root" })
 export class DrawerService {
-  /** The portal to display */
-  readonly portal = signal<Portal<unknown> | undefined>(undefined);
+  private readonly router = inject(Router, { optional: true });
+  private readonly stack = signal<DrawerRef<any, any>[]>([]);
+
+  /** The portal at the top of the stack — rendered by LayoutComponent. */
+  readonly portal = computed(() => this.stack().at(-1)?.portal);
+
+  /** Number of portals currently in the stack. */
+  readonly stackDepth = computed(() => this.stack().length);
 
   /**
    * The drawer's preferred push-mode column width in px.
@@ -19,15 +36,46 @@ export class DrawerService {
    */
   readonly isPushMode = signal(false);
 
-  open(portal: Portal<unknown>) {
-    this.portal.set(portal);
+  constructor() {
+    if (this.router?.events) {
+      this.router.events
+        .pipe(
+          filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+          map((event) => event.urlAfterRedirects.split("?")[0]),
+          startWith(this.router.url.split("?")[0]),
+          distinctUntilChanged(),
+          filter(() => this.stack()[0]?.closeOnNavigation === true),
+          takeUntilDestroyed(),
+        )
+        .subscribe(() => this.closeAll());
+    }
   }
 
-  close(portal: Portal<unknown>) {
-    if (portal === this.portal()) {
-      this.portal.set(undefined);
+  /** Push a ref onto the stack. */
+  push(ref: DrawerRef<any, any>) {
+    this.stack.update((s) => [...s, ref]);
+  }
+
+  /** Pop the top ref off the stack. No-op if the stack is empty. */
+  pop() {
+    if (this.stack().length === 0) {
+      return;
+    }
+    this.stack.update((s) => s.slice(0, -1));
+    if (this.stack().length === 0) {
       this.pushWidthPx.set(0);
       this.isPushMode.set(false);
+    }
+  }
+
+  /** Clear the entire stack, firing each ref's closed observable from top to bottom. */
+  closeAll(): void {
+    const refs = [...this.stack()].reverse();
+    this.stack.set([]);
+    this.pushWidthPx.set(0);
+    this.isPushMode.set(false);
+    for (const ref of refs) {
+      ref.close();
     }
   }
 
