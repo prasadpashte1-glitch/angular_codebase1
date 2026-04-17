@@ -4,9 +4,12 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from "@angula
 import { Router, ActivatedRoute } from "@angular/router";
 import {
   BehaviorSubject,
+  distinctUntilChanged,
   filter,
   firstValueFrom,
+  of,
   timer,
+  map,
   mergeMap,
   Subject,
   switchMap,
@@ -151,6 +154,7 @@ export class LockComponent implements OnInit, OnDestroy {
   defaultUnlockOptionSetForUser = false;
 
   unlockingViaBiometrics = false;
+  unlockingViaManualFlow = false;
 
   constructor(
     private accountService: AccountService,
@@ -190,6 +194,9 @@ export class LockComponent implements OnInit, OnDestroy {
 
     // Listen for active account changes
     this.listenForActiveAccountChanges();
+
+    // Listen for account unlock changes and continue when user key is available.
+    this.listenForUnlockChanges();
 
     this.listenForUnlockOptionsChanges();
 
@@ -262,6 +269,32 @@ export class LockComponent implements OnInit, OnDestroy {
         switchMap(async (account) => {
           await this.handleActiveAccountChange(account);
           this.loading = false;
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+  }
+
+  private listenForUnlockChanges() {
+    this.accountService.activeAccount$
+      .pipe(
+        switchMap((account) => {
+          if (account == null) {
+            return of(false);
+          }
+
+          return this.keyService.userKey$(account.id).pipe(map((key) => key != null));
+        }),
+        // Trigger continuation on lock->unlock transitions only.
+        distinctUntilChanged(),
+        filter((isUnlocked) => isUnlocked),
+        switchMap(async () => {
+          // We don't want duplicate continue flows to happen
+          if (this.unlockingViaManualFlow) {
+            return;
+          }
+          await this.pinService.userUnlocked(this.activeAccount!.id);
+          await this.doContinue({});
         }),
         takeUntil(this.destroy$),
       )
@@ -590,6 +623,7 @@ export class LockComponent implements OnInit, OnDestroy {
     // Add a mark to indicate that the user has unlocked their vault. A good starting point for measuring unlock performance.
     this.logService.mark("Vault unlocked");
 
+    this.unlockingViaManualFlow = true;
     await this.keyService.setUserKey(key, this.activeAccount.id);
     await this.pinService.userUnlocked(this.activeAccount.id);
 
