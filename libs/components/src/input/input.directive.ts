@@ -1,12 +1,11 @@
 import {
+  AfterViewInit,
   Directive,
   ElementRef,
   HostBinding,
-  HostListener,
   Input,
   NgZone,
-  Optional,
-  Self,
+  inject,
   input,
   model,
 } from "@angular/core";
@@ -35,21 +34,35 @@ export function inputBorderClasses(error: boolean) {
     "[id]": "id()",
     "[attr.type]": "type()",
     "[attr.spellcheck]": "spellcheck()",
+    "(input)": "onInput()",
+    "[attr.aria-describedby]": "ariaDescribedBy",
+    "[attr.aria-invalid]": "ariaInvalid",
   },
 })
-export class BitInputDirective implements BitFormFieldControl {
-  classList() {
+export class BitInputDirective implements BitFormFieldControl, AfterViewInit {
+  private ngControl = inject(NgControl, { optional: true, self: true });
+  private ngZone = inject(NgZone);
+  private elementRef = inject<ElementRef<HTMLInputElement>>(ElementRef);
+  private parentFormField = inject(BitFormFieldComponent, { optional: true });
+
+  protected classList() {
     const classes = [
       "tw-block",
       "tw-w-full",
-      "tw-h-full",
+      "[&:is(input,select)]:tw-h-full",
+      "[&:is(textarea)]:tw-h-auto",
+      "[&:is(textarea)]:tw-min-h-[80px]",
+      "[&:is(textarea)]:tw-overflow-hidden",
       "tw-px-1",
-      "tw-text-main",
-      "tw-placeholder-text-muted",
-      "tw-bg-background",
+      "tw-placeholder-fg-body-subtle",
       "tw-border-none",
       "focus:tw-outline-none",
-      "[&:is(input,textarea):disabled]:tw-bg-secondary-100",
+      "tw-bg-transparent",
+      "tw-text-fg-heading",
+      "[&:is(textarea)]:tw-resize-none",
+      "[&:is(input,textarea):disabled]:tw-bg-bg-secondary",
+      "[&:is(input,textarea):disabled]:!tw-placeholder-fg-inactive",
+      "[&:is(input,textarea):disabled]:!tw-text-fg-inactive",
     ];
 
     if (this.parentFormField === null) {
@@ -61,9 +74,9 @@ export class BitInputDirective implements BitFormFieldControl {
 
   readonly id = input(`bit-input-${nextId++}`);
 
-  @HostBinding("attr.aria-describedby") ariaDescribedBy?: string;
+  ariaDescribedBy?: string;
 
-  @HostBinding("attr.aria-invalid") get ariaInvalid() {
+  protected get ariaInvalid() {
     return this.hasError ? true : undefined;
   }
 
@@ -85,18 +98,32 @@ export class BitInputDirective implements BitFormFieldControl {
   }
   private _required?: boolean;
 
-  readonly hasPrefix = input(false);
-  readonly hasSuffix = input(false);
+  protected readonly hasPrefix = input(false);
+  protected readonly hasSuffix = input(false);
 
-  readonly showErrorsWhenDisabled = input<boolean>(false);
+  protected readonly showErrorsWhenDisabled = input<boolean>(false);
 
   get labelForId(): string {
     return this.id();
   }
 
-  @HostListener("input")
-  onInput() {
+  ngAfterViewInit() {
+    this.adjustTextareaHeight();
+  }
+
+  protected onInput() {
     this.ngControl?.control?.markAsUntouched();
+    this.adjustTextareaHeight();
+  }
+
+  private adjustTextareaHeight() {
+    const el = this.elementRef.nativeElement;
+    if (el.tagName.toLowerCase() !== "textarea") {
+      return;
+    }
+    const textarea = el;
+    textarea.style.height = "auto";
+    textarea.style.height = `${textarea.scrollHeight}px`;
   }
 
   get hasError() {
@@ -112,17 +139,10 @@ export class BitInputDirective implements BitFormFieldControl {
   }
 
   get error(): [string, any] {
-    const errors = this.ngControl.errors ?? {};
+    const errors = this.ngControl?.errors ?? {};
     const key = Object.keys(errors)[0];
     return [key, errors[key]];
   }
-
-  constructor(
-    @Optional() @Self() private ngControl: NgControl,
-    private ngZone: NgZone,
-    private elementRef: ElementRef<HTMLInputElement>,
-    @Optional() private parentFormField: BitFormFieldComponent,
-  ) {}
 
   focus() {
     this.ngZone.runOutsideAngular(() => {
@@ -136,21 +156,17 @@ export class BitInputDirective implements BitFormFieldControl {
     return this.elementRef.nativeElement.readOnly;
   }
 
-  get standaloneInputClasses() {
+  protected get standaloneInputClasses() {
     return [
       "tw-px-3",
       "tw-py-2",
       "tw-rounded-lg",
-      // Hover
-      this.hasError ? "hover:tw-border-danger-700" : "hover:tw-border-primary-600",
-      // Focus
-      "focus:hover:tw-border-primary-600",
-      "disabled:tw-bg-secondary-100",
-      "disabled:hover:tw-border-secondary-500",
-      "focus:tw-border-primary-600",
+      this.hasError ? "hover:tw-border-border-danger" : "hover:tw-border-border-brand",
+      "disabled:tw-bg-bg-secondary",
+      "disabled:hover:tw-border-border-base",
+      "focus:tw-border-border-brand",
       "focus:tw-ring-1",
-      "focus:tw-ring-inset",
-      "focus:tw-ring-primary-600",
+      "focus:tw-ring-border-brand",
       "focus:tw-z-10",
     ];
   }
