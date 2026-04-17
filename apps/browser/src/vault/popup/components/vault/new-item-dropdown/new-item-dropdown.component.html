@@ -9,8 +9,13 @@
     {{ "new" | i18n }}
   </button>
 } @else {
-  <button bitButton [bitMenuTriggerFor]="itemOptions" buttonType="primary" type="button">
-    <i class="bwi bwi-plus tw-me-2" aria-hidden="true"></i>
+  <button
+    bitButton
+    startIcon="bwi-plus"
+    [bitMenuTriggerFor]="itemOptions"
+    buttonType="primary"
+    type="button"
+  >
     {{ "new" | i18n }}
   </button>
   <bit-menu #itemOptions>
@@ -21,8 +26,7 @@
       </a>
     }
     <bit-menu-divider></bit-menu-divider>
-    <button type="button" bitMenuItem (click)="openFolderDialog()">
-      <i class="bwi bwi-folder" slot="start" aria-hidden="true"></i>
+    <button startIcon="bwi-folder" type="button" bitMenuItem (click)="openFolderDialog()">
       {{ "folder" | i18n }}
     </button>
   </bit-menu>
