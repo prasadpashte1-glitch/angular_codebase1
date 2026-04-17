@@ -226,63 +226,36 @@ describe("KeyConnectorService", () => {
     });
   });
 
-  describe("setMasterKeyFromUrl", () => {
-    it("should set the master key from the provided URL", async () => {
-      // Arrange
-      const url = keyConnectorUrl;
-
-      apiService.getMasterKeyFromKeyConnector.mockResolvedValue(mockMasterKeyResponse);
-
-      // Hard to mock these, but we can generate the same keys
-      const keyArr = Utils.fromB64ToArray(mockMasterKeyResponse.key);
-      const masterKey = new SymmetricCryptoKey(keyArr) as MasterKey;
-
-      // Act
-      await keyConnectorService.setMasterKeyFromUrl(url, mockUserId);
-
-      // Assert
-      expect(apiService.getMasterKeyFromKeyConnector).toHaveBeenCalledWith(url);
-      expect(masterPasswordService.mock.setMasterKey).toHaveBeenCalledWith(masterKey, mockUserId);
-    });
-
-    it("should handle errors thrown during the process", async () => {
-      // Arrange
-      const url = keyConnectorUrl;
-
-      const error = new Error("Failed to get master key");
-      apiService.getMasterKeyFromKeyConnector.mockRejectedValue(error);
-      jest.spyOn(logService, "error");
-
-      try {
-        // Act
-        await keyConnectorService.setMasterKeyFromUrl(url, mockUserId);
-      } catch {
-        // Assert
-        expect(logService.error).toHaveBeenCalledWith(error);
-        expect(apiService.getMasterKeyFromKeyConnector).toHaveBeenCalledWith(url);
-      }
-    });
-  });
-
   describe("migrateUser", () => {
+    let migrateToKeyConnector: jest.Mock;
+    let mockSdkRef: any;
+    let mockSdk: any;
+
     beforeEach(() => {
       configService.getFeatureFlag$.mockReturnValue(of(false));
+
+      migrateToKeyConnector = jest.fn().mockResolvedValue(undefined);
+      mockSdkRef = {
+        value: {
+          user_crypto_management: jest.fn().mockReturnValue({
+            migrate_to_key_connector: migrateToKeyConnector,
+          }),
+        },
+        [Symbol.dispose]: jest.fn(),
+      };
+      mockSdk = {
+        take: jest.fn().mockReturnValue(mockSdkRef),
+      };
+      sdkService.userClient$.mockReturnValue(of(mockSdk));
     });
 
     it("should migrate the user to the key connector", async () => {
       // Arrange
-      const masterKey = getMockMasterKey();
-      masterPasswordService.masterKeySubject.next(masterKey);
-      const keyConnectorRequest = new KeyConnectorUserKeyRequest(
-        Utils.fromBufferToB64(masterKey.inner().encryptionKey),
-      );
-
       const mockUserDecryptionOptions = {
         hasMasterPassword: true,
         keyConnectorOption: undefined,
       } as UserDecryptionOptions;
 
-      jest.spyOn(apiService, "postUserKeyToKeyConnector").mockResolvedValue();
       userDecryptionOptionsService.userDecryptionOptionsById$.mockReturnValue(
         of(mockUserDecryptionOptions),
       );
@@ -291,11 +264,8 @@ describe("KeyConnectorService", () => {
       await keyConnectorService.migrateUser(keyConnectorUrl, mockUserId);
 
       // Assert
-      expect(apiService.postUserKeyToKeyConnector).toHaveBeenCalledWith(
-        keyConnectorUrl,
-        keyConnectorRequest,
-      );
-      expect(apiService.postConvertToKeyConnector).toHaveBeenCalled();
+      expect(sdkService.userClient$).toHaveBeenCalledWith(mockUserId);
+      expect(migrateToKeyConnector).toHaveBeenCalledWith(keyConnectorUrl);
       expect(masterPasswordService.mock.clearMasterPasswordUnlockData).toHaveBeenCalledWith(
         mockUserId,
       );
@@ -315,29 +285,21 @@ describe("KeyConnectorService", () => {
 
     it("should handle errors thrown during migration", async () => {
       // Arrange
-      const masterKey = getMockMasterKey();
-      const keyConnectorRequest = new KeyConnectorUserKeyRequest(
-        Utils.fromBufferToB64(masterKey.inner().encryptionKey),
-      );
-      masterPasswordService.masterKeySubject.next(masterKey);
-      const error = new Error("Failed to post user key to key connector");
-      jest.spyOn(apiService, "postUserKeyToKeyConnector").mockRejectedValue(error);
+      const error = new Error("Failed to migrate to key connector");
+      migrateToKeyConnector.mockRejectedValue(error);
       jest.spyOn(logService, "error");
 
-      try {
-        // Act
-        await keyConnectorService.migrateUser(keyConnectorUrl, mockUserId);
-      } catch {
-        // Assert
-        expect(logService.error).toHaveBeenCalledWith(error);
-        expect(apiService.postUserKeyToKeyConnector).toHaveBeenCalledWith(
-          keyConnectorUrl,
-          keyConnectorRequest,
-        );
-        // Verify state clearing operations were not called due to error
-        expect(masterPasswordService.mock.clearMasterPasswordUnlockData).not.toHaveBeenCalled();
-        expect(userDecryptionOptionsService.setUserDecryptionOptionsById).not.toHaveBeenCalled();
-      }
+      // Act
+      await expect(
+        keyConnectorService.migrateUser(keyConnectorUrl, mockUserId),
+      ).rejects.toThrow("Key Connector error");
+
+      // Assert
+      expect(logService.error).toHaveBeenCalledWith(error);
+      expect(migrateToKeyConnector).toHaveBeenCalledWith(keyConnectorUrl);
+      // Verify state clearing operations were not called due to error
+      expect(masterPasswordService.mock.clearMasterPasswordUnlockData).not.toHaveBeenCalled();
+      expect(userDecryptionOptionsService.setUserDecryptionOptionsById).not.toHaveBeenCalled();
     });
   });
 
@@ -535,10 +497,6 @@ describe("KeyConnectorService", () => {
           .registration().post_keys_for_key_connector_registration;
         expect(mockRegistration).toHaveBeenCalledWith(keyConnectorUrl, mockSsoOrgIdentifier);
 
-        expect(masterPasswordService.mock.setMasterKey).toHaveBeenCalledWith(
-          expect.any(SymmetricCryptoKey),
-          mockUserId,
-        );
         expect(keyService.setUserKey).toHaveBeenCalledWith(
           expect.any(SymmetricCryptoKey),
           mockUserId,
@@ -577,7 +535,6 @@ describe("KeyConnectorService", () => {
         ).rejects.toThrow("SDK not available");
 
         expect(await firstValueFrom(conversionState.state$)).toEqual(conversion);
-        expect(masterPasswordService.mock.setMasterKey).not.toHaveBeenCalled();
         expect(keyService.setUserKey).not.toHaveBeenCalled();
         expect(masterPasswordService.mock.setMasterKeyEncryptedUserKey).not.toHaveBeenCalled();
         expect(
@@ -611,7 +568,6 @@ describe("KeyConnectorService", () => {
         ).rejects.toThrow("Unexpected account cryptographic state version");
 
         expect(await firstValueFrom(conversionState.state$)).toEqual(conversion);
-        expect(masterPasswordService.mock.setMasterKey).not.toHaveBeenCalled();
         expect(keyService.setUserKey).not.toHaveBeenCalled();
         expect(masterPasswordService.mock.setMasterKeyEncryptedUserKey).not.toHaveBeenCalled();
         expect(
@@ -637,7 +593,6 @@ describe("KeyConnectorService", () => {
         ).rejects.toThrow("Key Connector registration failed");
 
         expect(await firstValueFrom(conversionState.state$)).toEqual(conversion);
-        expect(masterPasswordService.mock.setMasterKey).not.toHaveBeenCalled();
         expect(keyService.setUserKey).not.toHaveBeenCalled();
         expect(masterPasswordService.mock.setMasterKeyEncryptedUserKey).not.toHaveBeenCalled();
         expect(
@@ -700,10 +655,6 @@ describe("KeyConnectorService", () => {
             mockEmail,
             expectedKdfConfig,
           );
-          expect(masterPasswordService.mock.setMasterKey).toHaveBeenCalledWith(
-            mockMasterKey,
-            mockUserId,
-          );
           expect(keyService.makeUserKey).toHaveBeenCalledWith(mockMasterKey);
           expect(keyService.setUserKey).toHaveBeenCalledWith(mockUserKey, mockUserId);
           expect(masterPasswordService.mock.setMasterKeyEncryptedUserKey).toHaveBeenCalledWith(
@@ -749,10 +700,6 @@ describe("KeyConnectorService", () => {
           passwordKey.keyB64,
           mockEmail,
           new PBKDF2KdfConfig(600_000),
-        );
-        expect(masterPasswordService.mock.setMasterKey).toHaveBeenCalledWith(
-          mockMasterKey,
-          mockUserId,
         );
         expect(keyService.makeUserKey).toHaveBeenCalledWith(mockMasterKey);
         expect(keyService.setUserKey).toHaveBeenCalledWith(mockUserKey, mockUserId);
