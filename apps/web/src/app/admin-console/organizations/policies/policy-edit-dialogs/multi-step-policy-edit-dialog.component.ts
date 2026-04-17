@@ -1,3 +1,4 @@
+import { DialogRef as CdkDialogRef } from "@angular/cdk/dialog";
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -85,6 +86,8 @@ export class MultiStepPolicyEditDialogComponent
     dialogRef: DialogRef<PolicyEditDialogResult>,
     toastService: ToastService,
     keyService: KeyService,
+    dialogService: DialogService,
+    cdkDialogRef: CdkDialogRef,
   ) {
     super(
       data,
@@ -96,6 +99,8 @@ export class MultiStepPolicyEditDialogComponent
       dialogRef,
       toastService,
       keyService,
+      dialogService,
+      cdkDialogRef,
     );
   }
 
@@ -120,6 +125,8 @@ export class MultiStepPolicyEditDialogComponent
     // Read step configuration from child component.
     // Setting policySteps triggers currentStepConfig to recompute, which re-evaluates saveDisabled.
     this.policySteps.set(component.policySteps ?? []);
+
+    this.setupDiscardGuard();
   }
 
   override readonly submit = async () => {
@@ -140,6 +147,7 @@ export class MultiStepPolicyEditDialogComponent
           variant: "success",
           message: this.i18nService.t("editedPolicyId", this.i18nService.t(this.data.policy.name)),
         });
+        this.dialogRef.closePredicate = undefined;
         this.dialogRef.close("saved");
         return;
       }
@@ -159,6 +167,16 @@ export class MultiStepPolicyEditDialogComponent
     config: DialogConfig<PolicyEditDialogData>,
   ) => {
     return dialogService.open<PolicyEditDialogResult, PolicyEditDialogData>(
+      MultiStepPolicyEditDialogComponent,
+      config,
+    );
+  };
+
+  static override readonly openDrawer = (
+    dialogService: DialogService,
+    config: DialogConfig<PolicyEditDialogData>,
+  ) => {
+    return dialogService.openDrawer<PolicyEditDialogResult, PolicyEditDialogData>(
       MultiStepPolicyEditDialogComponent,
       config,
     );

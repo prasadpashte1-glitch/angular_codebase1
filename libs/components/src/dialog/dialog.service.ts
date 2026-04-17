@@ -67,6 +67,23 @@ export abstract class DialogRef<R = unknown, C = unknown> implements Pick<
    * Does not work with drawer dialogs.
    **/
   abstract componentInstance: C | null;
+
+  /**
+   * An optional predicate called before closing. Return `true` to allow the close, `false` to
+   * prevent it (e.g. to ask the user to confirm discarding unsaved changes).
+   * Only honoured by drawer dialogs via `tryClose()`.
+   */
+  closePredicate?: (result?: R) => Promise<boolean>;
+
+  /**
+   * Attempts to close the dialog.
+   * Returns `true` if the dialog was closed, `false` if it was prevented (e.g. `disableClose`).
+   * The default implementation always closes and returns `true`.
+   */
+  tryClose(result?: R, options?: DialogCloseOptions): Promise<boolean> {
+    this.close(result, options);
+    return Promise.resolve(true);
+  }
 }
 
 export type DialogConfig<D = unknown, R = unknown> = Pick<
@@ -149,6 +166,9 @@ class DrawerDialogRef<R = unknown, C = unknown> implements DialogRef<R, C> {
   private _closed = new Subject<R | undefined>();
   closed = this._closed.asObservable();
   disableClose = false;
+  closePredicate?: (result?: R) => Promise<boolean>;
+
+  private _isClosed = false;
 
   /** The portal containing the drawer */
   portal?: Portal<unknown>;
@@ -159,13 +179,32 @@ class DrawerDialogRef<R = unknown, C = unknown> implements DialogRef<R, C> {
     readonly closeOnNavigation = false,
   ) {}
 
-  close(result?: R, _options?: DialogCloseOptions): void {
-    if (this.disableClose) {
-      return;
+  async tryClose(result?: R, _options?: DialogCloseOptions): Promise<boolean> {
+    if (this._isClosed) {
+      return true;
     }
+    if (this.disableClose) {
+      return false;
+    }
+    if (this.closePredicate) {
+      // Temporarily clear to prevent re-entrancy while the async predicate (e.g. a dialog) runs.
+      const predicate = this.closePredicate;
+      this.closePredicate = undefined;
+      const shouldClose = await predicate(result);
+      if (!shouldClose) {
+        this.closePredicate = predicate; // Restore — drawer stays open.
+        return false;
+      }
+    }
+    this._isClosed = true;
     this.drawerService.close(this.portal!);
     this._closed.next(result);
     this._closed.complete();
+    return true;
+  }
+
+  close(result?: R, _options?: DialogCloseOptions): void {
+    void this.tryClose(result, _options);
   }
 
   componentInstance: C | null = null;
@@ -184,6 +223,11 @@ export class CdkDialogRef<R = unknown, C = unknown> implements DialogRef<R, C> {
 
   close(result?: R, options?: DialogCloseOptions): void {
     this.cdkDialogRefBase.close(result, options);
+  }
+
+  tryClose(result?: R, options?: DialogCloseOptions): Promise<boolean> {
+    this.close(result, options);
+    return Promise.resolve(true);
   }
 
   get closed(): Observable<R | undefined> {
