@@ -228,6 +228,7 @@ export class Main {
       this.logService,
       this.storageService,
       this.desktopSettingsService,
+      this.i18nService,
       this.shell,
       (arg) => this.processDeepLink(arg),
       (win) => this.trayMain.setupWindowListeners(win),
