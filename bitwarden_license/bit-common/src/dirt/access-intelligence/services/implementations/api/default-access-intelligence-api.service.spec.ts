@@ -8,6 +8,12 @@ import { OrganizationId, OrganizationReportId } from "@bitwarden/common/types/gu
 
 import {
   AccessReportApi,
+<<<<<<< dirt/file-persistence/pm-31942
+  AccessReportCreateApi,
+  AccessReportFileApi,
+  AccessReportSummaryApi,
+} from "../../../models";
+=======
   AccessReportFileApi,
   AccessReportMetricsApi,
   AccessReportSummaryApi,
@@ -17,6 +23,7 @@ import {
   AccessReportLegacyCreateRequest,
   AccessReportSettingsUpdateRequest,
 } from "../../abstractions/access-intelligence-api.service";
+>>>>>>> main
 
 import { DefaultAccessIntelligenceApiService } from "./default-access-intelligence-api.service";
 
@@ -27,6 +34,8 @@ describe("DefaultAccessIntelligenceApiService", () => {
   const orgId = "org-123" as OrganizationId;
   const reportId = "report-456" as OrganizationReportId;
   const reportFileId = "file-789";
+<<<<<<< dirt/file-persistence/pm-31942
+=======
   const mockMetrics = new AccessReportMetricsApi({
     totalApplicationCount: 10,
     totalAtRiskApplicationCount: 3,
@@ -41,6 +50,7 @@ describe("DefaultAccessIntelligenceApiService", () => {
     totalCriticalPasswordCount: 15,
     totalCriticalAtRiskPasswordCount: 5,
   });
+>>>>>>> main
 
   beforeEach(() => {
     mockApiService = mock<ApiService>();
@@ -100,6 +110,11 @@ describe("DefaultAccessIntelligenceApiService", () => {
       };
       mockApiService.send.mockResolvedValue(rawResponse);
 
+<<<<<<< dirt/file-persistence/pm-31942
+      const request = new AccessReportCreateApi();
+      request.fileSize = 1024;
+      request.contentEncryptionKey = "enc-key";
+=======
       const request: AccessReportCreateRequest = {
         fileSize: 1024,
         contentEncryptionKey: "enc-key",
@@ -107,6 +122,7 @@ describe("DefaultAccessIntelligenceApiService", () => {
         applicationData: "encrypted-apps",
         metrics: mockMetrics,
       };
+>>>>>>> main
 
       const result = await firstValueFrom(service.createReport$(orgId, request));
 
@@ -126,6 +142,11 @@ describe("DefaultAccessIntelligenceApiService", () => {
     it("should propagate API errors", async () => {
       mockApiService.send.mockRejectedValue(new Error("API error"));
 
+<<<<<<< dirt/file-persistence/pm-31942
+      const request = new AccessReportCreateApi();
+
+      await expect(firstValueFrom(service.createReport$(orgId, request))).rejects.toThrow(
+=======
       await expect(firstValueFrom(service.createReport$(orgId, {} as any))).rejects.toThrow(
         "API error",
       );
@@ -171,6 +192,7 @@ describe("DefaultAccessIntelligenceApiService", () => {
       mockApiService.send.mockRejectedValue(new Error("API error"));
 
       await expect(firstValueFrom(service.createLegacyReport$(orgId, {} as any))).rejects.toThrow(
+>>>>>>> main
         "API error",
       );
     });
@@ -188,7 +210,11 @@ describe("DefaultAccessIntelligenceApiService", () => {
       mockApiService.send.mockResolvedValue(rawResponse);
 
       const summaryData = "encrypted-summary-data";
+<<<<<<< dirt/file-persistence/pm-31942
+      const metrics = { totalApplicationCount: 5, totalAtRiskApplicationCount: 2 };
+=======
       const metrics = mockMetrics;
+>>>>>>> main
 
       const result = await firstValueFrom(
         service.updateSummaryData$(orgId, reportId, summaryData, metrics),
@@ -380,7 +406,11 @@ describe("DefaultAccessIntelligenceApiService", () => {
 
       expect(mockApiService.send).toHaveBeenCalledWith(
         "POST",
+<<<<<<< dirt/file-persistence/pm-31942
+        `/reports/organizations/${orgId}/${reportId}/file/report-data?reportFileId=${reportFileId}`,
+=======
         `/reports/organizations/${orgId}/${reportId}/file?reportFileId=${reportFileId}`,
+>>>>>>> main
         expect.any(FormData),
         true,
         false,
@@ -401,6 +431,8 @@ describe("DefaultAccessIntelligenceApiService", () => {
       ).rejects.toThrow("Upload failed");
     });
   });
+<<<<<<< dirt/file-persistence/pm-31942
+=======
 
   describe("downloadReportFile$", () => {
     it("should call GET /reports/organizations/{orgId}/{reportId}/file/download and return blob with fileName", async () => {
@@ -467,4 +499,5 @@ describe("DefaultAccessIntelligenceApiService", () => {
       ).rejects.toThrow("Update failed");
     });
   });
+>>>>>>> main
 });

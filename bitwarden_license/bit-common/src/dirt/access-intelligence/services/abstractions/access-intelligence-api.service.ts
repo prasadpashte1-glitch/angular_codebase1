@@ -4,6 +4,28 @@ import { OrganizationId, OrganizationReportId } from "@bitwarden/common/types/gu
 
 import {
   AccessReportApi,
+<<<<<<< dirt/file-persistence/pm-31942
+  AccessReportCreateApi,
+  AccessReportFileApi,
+  AccessReportSummaryApi,
+} from "../../models";
+
+export abstract class AccessIntelligenceApiService {
+  /** GET /reports/organizations/{orgId}/latest */
+  abstract getLatestReport$(orgId: OrganizationId): Observable<AccessReportApi>;
+
+  /**
+   * POST /reports/organizations/{orgId}
+   */
+  abstract createReport$(
+    orgId: OrganizationId,
+    request: AccessReportCreateApi,
+  ): Observable<AccessReportFileApi>;
+
+  /**
+   * POST /reports/organizations/{orgId}/{reportId}/file/report-data
+   * Self-hosted only. Uploads report data file via multipart form data.
+=======
   AccessReportFileApi,
   AccessReportMetricsApi,
   AccessReportSummaryApi,
@@ -73,6 +95,7 @@ export abstract class AccessIntelligenceApiService {
    * @param file - the file containing the Access Intelligence report data
    * @param reportFileId - the ID of the report file returned from the server upon report creation
    * @returns observable that completes when the upload is successful
+>>>>>>> main
    */
   abstract uploadReportFile$(
     orgId: OrganizationId,
@@ -81,6 +104,15 @@ export abstract class AccessIntelligenceApiService {
     reportFileId: string,
   ): Observable<void>;
 
+<<<<<<< dirt/file-persistence/pm-31942
+  /** GET report data file from a blob storage download URL. Returns raw file text. */
+  abstract downloadReportFile$(url: string): Observable<string>;
+
+  /** GET /reports/organizations/{orgId}/{reportId}/file/download — Direct-upload file retrieval. */
+  abstract getReportFileData$(orgId: OrganizationId, reportId: string): Observable<string>;
+
+  /** GET /reports/organizations/{orgId}/data/summary?startDate=&endDate= */
+=======
   /**
    * Retrieves Access Intelligence summary data for an Organization within a date range.
    * @param orgId - the ID of the Organization to retrieve summary data for
@@ -88,12 +120,16 @@ export abstract class AccessIntelligenceApiService {
    * @param endDate - the end of the date range (inclusive)
    * @returns observable emitting an array of summary data records within the given date range
    */
+>>>>>>> main
   abstract getSummaryDataByDateRange$(
     orgId: OrganizationId,
     startDate: Date,
     endDate: Date,
   ): Observable<AccessReportSummaryApi[]>;
 
+<<<<<<< dirt/file-persistence/pm-31942
+  /** PATCH /reports/organizations/{orgId}/data/summary/{reportId} */
+=======
   /**
    * Updates the summary data for an existing Access Intelligence report.
    * @param orgId - the ID of the Organization the report belongs to
@@ -102,10 +138,17 @@ export abstract class AccessIntelligenceApiService {
    * @param metrics - optional map of metric names to their values
    * @returns observable emitting the updated Access Intelligence report
    */
+>>>>>>> main
   abstract updateSummaryData$(
     orgId: OrganizationId,
     reportId: OrganizationReportId,
     summaryData: string,
+<<<<<<< dirt/file-persistence/pm-31942
+    metrics?: Record<string, number>,
+  ): Observable<AccessReportApi>;
+
+  /** PATCH /reports/organizations/{orgId}/data/application/{reportId} */
+=======
     metrics?: AccessReportMetricsApi,
   ): Observable<AccessReportApi>;
 
@@ -116,23 +159,32 @@ export abstract class AccessIntelligenceApiService {
    * @param applicationData - the encrypted application data to store on the report
    * @returns observable emitting the updated Access Intelligence report
    */
+>>>>>>> main
   abstract updateApplicationData$(
     orgId: OrganizationId,
     reportId: OrganizationReportId,
     applicationData: string,
   ): Observable<AccessReportApi>;
 
+<<<<<<< dirt/file-persistence/pm-31942
+  /** GET /reports/organizations/{orgId}/{reportId}/file/renew */
+=======
   /**
    * Renews the upload link for an Access Intelligence report file. Used when a prior upload attempt failed or expired.
    * @param orgId - the ID of the Organization the report belongs to
    * @param reportId - the ID of the report whose upload link should be renewed
    * @returns observable emitting the renewed report file metadata, including a fresh upload URL
    */
+>>>>>>> main
   abstract renewReportFileUploadLink$(
     orgId: OrganizationId,
     reportId: OrganizationReportId,
   ): Observable<AccessReportFileApi>;
 
+<<<<<<< dirt/file-persistence/pm-31942
+  /** DELETE /reports/organizations/{orgId}/{reportId} */
+  abstract deleteReport$(orgId: OrganizationId, reportId: OrganizationReportId): Observable<void>;
+=======
   /**
    * Deletes an Access Intelligence report from the server.
    * @param orgId - the ID of the Organization the report belongs to
@@ -164,4 +216,5 @@ export abstract class AccessIntelligenceApiService {
     reportId: OrganizationReportId,
     request: AccessReportSettingsUpdateRequest,
   ): Observable<AccessReportApi>;
+>>>>>>> main
 }
