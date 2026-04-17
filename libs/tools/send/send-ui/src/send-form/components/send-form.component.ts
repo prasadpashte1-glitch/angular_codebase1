@@ -1,9 +1,9 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
-import { NgIf } from "@angular/common";
 import {
   AfterViewInit,
   Component,
+  computed,
   DestroyRef,
   EventEmitter,
   forwardRef,
@@ -19,6 +19,7 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 
+import { JslibModule } from "@bitwarden/angular/jslib.module";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { SendView } from "@bitwarden/common/tools/send/models/view/send.view";
 import { SendType } from "@bitwarden/common/tools/send/types/send-type";
@@ -26,12 +27,14 @@ import {
   AsyncActionsModule,
   BitSubmitDirective,
   ButtonComponent,
+  CalloutComponent,
   FormFieldModule,
   ItemModule,
   SelectModule,
   ToastService,
   TypographyModule,
 } from "@bitwarden/components";
+import { I18nPipe } from "@bitwarden/ui-common";
 
 import { SendFormConfig } from "../abstractions/send-form-config.service";
 import { SendFormService } from "../abstractions/send-form.service";
@@ -52,13 +55,15 @@ import { SendDetailsComponent } from "./send-details/send-details.component";
   ],
   imports: [
     AsyncActionsModule,
+    CalloutComponent,
+    JslibModule,
     TypographyModule,
     ItemModule,
     FormFieldModule,
     ReactiveFormsModule,
     SelectModule,
-    NgIf,
     SendDetailsComponent,
+    I18nPipe,
   ],
 })
 export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, SendFormContainer {
@@ -133,6 +138,12 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
   protected loading: boolean = true;
 
   SendType = SendType;
+
+  /**
+   * Whether the send being edited is disabled by policy.
+   * Used in the template to show a warning banner.
+   */
+  protected readonly sendDisabled = computed(() => this.originalSendView?.disabled ?? false);
 
   ngAfterViewInit(): void {
     if (this.submitBtn) {

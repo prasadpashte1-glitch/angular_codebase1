@@ -1,7 +1,7 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
 import { CommonModule, DatePipe } from "@angular/common";
-import { Component, OnInit, Input, output } from "@angular/core";
+import { Component, OnInit, Input, inject, output } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   FormBuilder,
@@ -39,8 +39,12 @@ import {
   ToastService,
   DialogService,
 } from "@bitwarden/components";
-import { CredentialGeneratorService } from "@bitwarden/generator-core";
-import { SendFormConfig, SendFormGenerationService } from "@bitwarden/send-ui";
+import {
+  SendFormConfig,
+  SendFormGenerationService,
+  SendPolicyService,
+  WhoCanAccessType,
+} from "@bitwarden/send-ui";
 
 import { SendFormContainer } from "../../send-form-container";
 import { SendOptionsComponent } from "../options/send-options.component";
@@ -135,6 +139,7 @@ export class SendDetailsComponent implements OnInit {
   customDeletionDateOption: DatePresetSelectOption | null = null;
   datePresetOptions: DatePresetSelectOption[] = [];
   passwordRemoved = false;
+  policyAllowedDomains: string[] | null = null;
 
   emailVerificationFeatureFlag$ = this.configService.getFeatureFlag$(FeatureFlag.SendEmailOTP);
   hasPremium$ = this.accountService.activeAccount$.pipe(
@@ -149,12 +154,42 @@ export class SendDetailsComponent implements OnInit {
     { name: this.i18nService.t("anyOneWithPassword"), value: AuthType.Password },
   ];
 
-  availableAuthTypes$ = combineLatest([this.emailVerificationFeatureFlag$, this.hasPremium$]).pipe(
-    map(([enabled, hasPremium]) => {
-      if (!enabled || !hasPremium) {
-        return this.authTypes.filter((t) => t.value !== AuthType.Email);
-      }
-      return this.authTypes;
+  private sendPolicyService = inject(SendPolicyService);
+
+  availableAuthTypes$ = combineLatest([
+    this.emailVerificationFeatureFlag$,
+    this.hasPremium$,
+    this.sendPolicyService.whoCanAccess$,
+  ]).pipe(
+    map(([enabled, hasPremium, whoCanAccess]) => {
+      /** Show the email auth type if the feature flag is enabled AND EITHER
+       * 1. There is an enterprise policy that mandates the email auth type
+       * 2. There are no policies dictating required auth types
+       * 3. The Send currently uses the email auth type */
+      const includeEmail =
+        enabled &&
+        hasPremium &&
+        (whoCanAccess === WhoCanAccessType.SpecificPeople ||
+          whoCanAccess === null ||
+          this.originalSendView?.authType === AuthType.Email);
+      /** Show the password auth type if EITHER
+       * 1. There is an enterprise policy that mandates the password auth type
+       * 2. There are no policies dictating required auth types
+       * 3. The Send currently uses the password auth type */
+      const includePassword =
+        whoCanAccess === WhoCanAccessType.PasswordProtected ||
+        whoCanAccess === null ||
+        this.originalSendView?.authType === AuthType.Password;
+      /** Show the "Anyone with the link" auth type if EITHER
+       * 1. There are no enterprise policies that dictate required auth types
+       * 2. The Send currently uses the "Anyone with the link" auth type */
+      const includeAny = whoCanAccess == null || this.originalSendView?.authType === AuthType.None;
+      return this.authTypes.filter(
+        (at) =>
+          (includeEmail && at.value === AuthType.Email) ||
+          (includePassword && at.value === AuthType.Password) ||
+          (includeAny && at.value === AuthType.None),
+      );
     }),
   );
 
@@ -179,7 +214,6 @@ export class SendDetailsComponent implements OnInit {
     private configService: ConfigService,
     private accountService: AccountService,
     private billingAccountProfileStateService: BillingAccountProfileStateService,
-    private generatorService: CredentialGeneratorService,
     private sendApiService: SendApiService,
     private dialogService: DialogService,
     private toastService: ToastService,
@@ -238,6 +272,18 @@ export class SendDetailsComponent implements OnInit {
       });
 
     this.sendFormContainer.registerChildForm("sendDetailsForm", this.sendDetailsForm);
+
+    this.sendPolicyService.allowedDomains$
+      .pipe(takeUntilDestroyed())
+      .subscribe((allowedDomains) => {
+        const emailsControl = this.sendDetailsForm.get("emails");
+        if (allowedDomains && allowedDomains.length > 0) {
+          this.policyAllowedDomains = allowedDomains;
+        } else {
+          this.policyAllowedDomains = null;
+        }
+        emailsControl.updateValueAndValidity();
+      });
   }
 
   async ngOnInit() {
@@ -270,6 +316,10 @@ export class SendDetailsComponent implements OnInit {
     }
 
     if (!this.config.areSendsAllowed) {
+      this.sendDetailsForm.disable();
+    }
+
+    if (this.originalSendView?.disabled) {
       this.sendDetailsForm.disable();
     }
   }
@@ -319,7 +369,27 @@ export class SendDetailsComponent implements OnInit {
       }
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       const invalidEmails = nonEmptyEmails.filter((e: string) => !emailRegex.test(e));
-      return invalidEmails.length > 0 ? { multipleEmails: true } : null;
+      if (invalidEmails.length > 0) {
+        return { multipleEmails: true };
+      }
+
+      if (this.policyAllowedDomains && this.policyAllowedDomains.length > 0) {
+        const disallowedEmails = nonEmptyEmails.filter((email: string) => {
+          const domain = email.split("@")[1]?.toLowerCase();
+          return !this.policyAllowedDomains.includes(domain);
+        });
+        if (disallowedEmails.length > 0) {
+          return {
+            domainNotAllowed: {
+              value: control.value,
+              domains: this.policyAllowedDomains.join(", "),
+              message: this.i18nService.t("domainNotAllowed", this.policyAllowedDomains.join(", ")),
+            },
+          };
+        }
+      }
+
+      return null;
     };
   }
 

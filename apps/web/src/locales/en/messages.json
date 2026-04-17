@@ -6304,6 +6304,14 @@
     "message": "Due to an Enterprise policy, you are only able to delete an existing Send.",
     "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
   },
+  "sendDisabledBannerTitle": {
+    "message": "This Send has been disabled",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "sendDisabledBannerMessage": {
+    "message": "Due to an enterprise policy, this Send has been disabled and can no longer be edited. It will be deleted from the server within 30 days.",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
   "sendControls": {
     "message": "Send controls"
   },
@@ -13331,6 +13339,69 @@
         "example": "4"
       }
     }
+  },
+  "allowedDomains": {
+    "message": "Allowed domains"
+  },
+  "allowedDomainsHint": {
+    "message": "Enter allowed email domains, separated by commas."
+  },
+  "allowedDomainsPlaceholder": {
+    "message": "bitwarden.com, acme.com"
+  },
+  "multipleInputDomainsInvalid": {
+    "message": "One or more domains are invalid"
+  },
+  "domainNotAllowed": {
+    "message": "Due to an Enterprise policy you can only expose Sends to emails with domains $DOMAINS$",
+    "placeholders": {
+      "domains": {
+        "content": "$1"
+      }
+    }
+  },
+  "sendControlsEnable": {
+    "message": "Enable"
+  },
+  "sendControlsEnableDescription": {
+    "message": "Users can create and share Sends",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "sendControlsDisable": {
+    "message": "Disable"
+  },
+  "sendControlsDisableDescription": {
+    "message": "Send is removed for all users",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "feature": {
+    "message": "Feature"
+  },
+  "sendType": {
+    "message": "Send type",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "sendSharingMethod": {
+    "message": "Sharing method"
+  },
+  "sendSharingMethodDescription": {
+    "message": "Set the sharing methods available to users when creating a Send",
+    "description": "'Send' is a noun and the name of a feature called 'Bitwarden Send'. It should not be translated."
+  },
+  "any": {
+    "message": "Any"
+  },
+  "anySharingMethodDescription": {
+    "message": "Allow users to choose their own sharing settings"
+  },
+  "passwordSharingMethodDescription": {
+    "message": "Require a password to access"
+  },
+  "specificPeopleSharingMethodDescription": {
+    "message": "Only selected emails or domains"
+  },
+  "allowedDomainsAutopopulateAlert": {
+    "message": "Domains have been auto populated based off of claimed domains. You can edit these at any time"
   },
   "unverifiedBankAccountNotSupportedForUpgrade": {
     "message": "Your bank account needs to be verified before it can be used for this upgrade. Please verify your bank account or choose a different payment method."

@@ -84,6 +84,12 @@ export class SendAddEditDialogComponent {
   config: SendFormConfig;
 
   /**
+   * Whether the form is disabled (e.g., the Send is disabled by policy).
+   * When true, the Save button is hidden.
+   */
+  disableForm = false;
+
+  /**
    * Whether the inline password generator is currently shown.
    */
   readonly showGenerator = signal(false);
@@ -107,6 +113,7 @@ export class SendAddEditDialogComponent {
     private dialogService: DialogService,
   ) {
     this.config = params.formConfig;
+    this.disableForm = params.disableForm ?? this.config.originalSend?.disabled ?? false;
     this.headerText = this.getHeaderText(this.config.mode, this.config.sendType);
   }
 
