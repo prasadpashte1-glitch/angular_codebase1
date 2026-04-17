@@ -63,18 +63,12 @@ export class ForegroundBrowserBiometricsService extends BiometricsService {
   }
 
   async canEnableBiometricUnlock(): Promise<boolean> {
-    const needsPermissionPrompt =
-      !(await BrowserApi.permissionsGranted(["nativeMessaging"])) &&
-      !this.platformUtilsService.isSafari();
     return (
-      needsPermissionPrompt ||
-      (
-        await BrowserApi.sendMessageWithResponse<{
-          result: boolean;
-          error: string;
-        }>(BiometricsCommands.CanEnableBiometricUnlock)
-      ).result
-    );
+      await BrowserApi.sendMessageWithResponse<{
+        result: boolean;
+        error: string;
+      }>(BiometricsCommands.CanEnableBiometricUnlock)
+    ).result;
   }
   async setBiometricProtectedUnlockKeyForUser(
     userId: UserId,
