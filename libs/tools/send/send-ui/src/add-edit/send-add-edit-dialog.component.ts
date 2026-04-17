@@ -1,10 +1,9 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
 import { CommonModule } from "@angular/common";
-import { Component, Inject, signal, viewChild } from "@angular/core";
+import { Component, computed, Inject, signal, viewChild } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 
-import { JslibModule } from "@bitwarden/angular/jslib.module";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { SendView } from "@bitwarden/common/tools/send/models/view/send.view";
 import { SendApiService } from "@bitwarden/common/tools/send/services/send-api.service.abstraction";
@@ -19,11 +18,13 @@ import {
   SearchModule,
   ToastService,
   DialogModule,
+  ButtonComponent,
 } from "@bitwarden/components";
 import { AlgorithmInfo } from "@bitwarden/generator-core";
+import { I18nPipe } from "@bitwarden/ui-common";
 import { CipherFormGeneratorComponent } from "@bitwarden/vault";
 
-import { SendFormConfig, SendFormMode, SendFormModule } from "../send-form";
+import { SendFormConfig, SendFormModule } from "../send-form";
 import { SendFormComponent } from "../send-form/components/send-form.component";
 
 export interface SendItemDialogParams {
@@ -40,9 +41,11 @@ export interface SendItemDialogParams {
 
 /** A result of the Send add/edit dialog. */
 export const SendItemDialogResult = Object.freeze({
-  /** The send item was created or updated. */
-  Saved: "saved",
-  /** The send item was deleted. */
+  /** The Send item was created*/
+  Created: "created",
+  /** The Send item was updated */
+  Updated: "updated",
+  /** The Send item was deleted. */
   Deleted: "deleted",
 } as const);
 
@@ -61,7 +64,7 @@ export type SendItemDialogResult = {
   imports: [
     CommonModule,
     SearchModule,
-    JslibModule,
+    I18nPipe,
     FormsModule,
     ButtonModule,
     IconButtonModule,
@@ -73,15 +76,44 @@ export type SendItemDialogResult = {
 })
 export class SendAddEditDialogComponent {
   readonly sendFormComponent = viewChild(SendFormComponent);
+  readonly submitBtn = viewChild<ButtonComponent>("submitBtn");
   /**
-   * The header text for the component.
+   * The header text translation key for the component.
    */
-  headerText: string;
+  readonly headerText = computed(() => {
+    if (this.showGenerator()) {
+      return "passwordGenerator";
+    }
+    let sendAction: "view" | "edit" | "add" = "add";
+    if (!this.editing()) {
+      sendAction = "view";
+    } else if (this.config.mode === "edit" || this.config.mode === "partial-edit") {
+      sendAction = "edit";
+    }
+    const translation = {
+      [SendType.Text]: {
+        view: "viewTextSendHeader",
+        edit: "editItemHeaderTextSend",
+        add: "newItemHeaderTextSend",
+      },
+      [SendType.File]: {
+        view: "viewFileSendHeader",
+        edit: "editItemHeaderFileSend",
+        add: "newItemHeaderFileSend",
+      },
+    };
+    return translation[this.config.sendType][sendAction];
+  });
 
   /**
    * The configuration for the send form.
    */
   config: SendFormConfig;
+
+  /**
+   * Whether the Send is actively being edited
+   */
+  protected readonly editing = signal(false);
 
   /**
    * Whether the inline password generator is currently shown.
@@ -107,7 +139,7 @@ export class SendAddEditDialogComponent {
     private dialogService: DialogService,
   ) {
     this.config = params.formConfig;
-    this.headerText = this.getHeaderText(this.config.mode, this.config.sendType);
+    this.editing.set(this.config.mode === "add");
   }
 
   /**
@@ -164,15 +196,14 @@ export class SendAddEditDialogComponent {
    */
   async onSendCreated(send: SendView) {
     // FIXME Add dialogService.open send-created dialog
-    this.dialogRef.close({ result: SendItemDialogResult.Saved, send });
-    return;
+    this.dialogRef.close({ result: SendItemDialogResult.Created, send });
   }
 
   /**
    * Handles the event when the send is updated.
    */
   async onSendUpdated(send: SendView) {
-    this.dialogRef.close({ result: SendItemDialogResult.Saved });
+    this.dialogRef.close({ result: SendItemDialogResult.Updated, send });
   }
 
   /**
@@ -216,19 +247,16 @@ export class SendAddEditDialogComponent {
     await this.onSendDeleted();
   };
 
-  /**
-   * Gets the header text based on the mode and type.
-   * @param mode The mode of the send form.
-   * @param type The type of the send
-   * @returns The header text.
-   */
-  private getHeaderText(mode: SendFormMode, type: SendType) {
-    const isEditMode = mode === "edit" || mode === "partial-edit";
-    const translation = {
-      [SendType.Text]: isEditMode ? "editItemHeaderTextSend" : "newItemHeaderTextSend",
-      [SendType.File]: isEditMode ? "editItemHeaderFileSend" : "newItemHeaderFileSend",
-    };
-    return this.i18nService.t(translation[type]);
+  protected editSend() {
+    this.editing.set(true);
+  }
+
+  protected cancelEditSend() {
+    if (this.config.mode === "add") {
+      this.dialogRef.close();
+    } else {
+      this.editing.set(false);
+    }
   }
 
   /**

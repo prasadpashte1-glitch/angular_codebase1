@@ -113,9 +113,6 @@
   "hideTextByDefault": {
     "message": "Hide text by default"
   },
-  "hideYourEmail": {
-    "message": "Hide your email address from viewers."
-  },
   "limitSendViews": {
     "message": "Limit views"
   },
@@ -144,19 +141,19 @@
     "message": "Text to share"
   },
   "newItemHeaderTextSend": {
-    "message": "New Text Send",
+    "message": "New text",
     "description": "Header for new text send"
   },
   "newItemHeaderFileSend": {
-    "message": "New File Send",
+    "message": "New file",
     "description": "Header for new file send"
   },
   "editItemHeaderTextSend": {
-    "message": "Edit Text Send",
+    "message": "Edit text",
     "description": "Header for edit text send"
   },
   "editItemHeaderFileSend": {
-    "message": "Edit File Send",
+    "message": "Edit file",
     "description": "Header for edit file send"
   },
   "deleteSendPermanentConfirmation": {

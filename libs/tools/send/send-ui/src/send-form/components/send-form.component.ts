@@ -1,24 +1,25 @@
 // FIXME: Update this file to be type safe and remove this and next line
 // @ts-strict-ignore
-import { NgIf } from "@angular/common";
 import {
   AfterViewInit,
   Component,
+  computed,
   DestroyRef,
+  effect,
   EventEmitter,
   forwardRef,
   inject,
+  input,
   Input,
-  OnChanges,
-  OnInit,
   output,
   Output,
   viewChild,
   ViewChild,
 } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
 import { FormBuilder, ReactiveFormsModule } from "@angular/forms";
 
+import { EnvironmentService } from "@bitwarden/common/platform/abstractions/environment.service";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 import { SendView } from "@bitwarden/common/tools/send/models/view/send.view";
 import { SendType } from "@bitwarden/common/tools/send/types/send-type";
@@ -26,12 +27,16 @@ import {
   AsyncActionsModule,
   BitSubmitDirective,
   ButtonComponent,
+  ButtonModule,
+  CardComponent,
+  CopyClickDirective,
   FormFieldModule,
   ItemModule,
   SelectModule,
   ToastService,
   TypographyModule,
 } from "@bitwarden/components";
+import { I18nPipe } from "@bitwarden/ui-common";
 
 import { SendFormConfig } from "../abstractions/send-form-config.service";
 import { SendFormService } from "../abstractions/send-form.service";
@@ -57,17 +62,19 @@ import { SendDetailsComponent } from "./send-details/send-details.component";
     FormFieldModule,
     ReactiveFormsModule,
     SelectModule,
-    NgIf,
     SendDetailsComponent,
+    I18nPipe,
+    CopyClickDirective,
+    ButtonModule,
+    CardComponent,
   ],
 })
-export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, SendFormContainer {
+export class SendFormComponent implements AfterViewInit, SendFormContainer {
   // FIXME(https://bitwarden.atlassian.net/browse/CL-903): Migrate to Signals
   // eslint-disable-next-line @angular-eslint/prefer-signals
   @ViewChild(BitSubmitDirective)
   private bitSubmit: BitSubmitDirective;
   private destroyRef = inject(DestroyRef);
-  private _firstInitialized = false;
   private file: File | null = null;
 
   /**
@@ -80,9 +87,8 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
   /**
    * The configuration for the add/edit form. Used to determine which controls are shown and what values are available.
    */
-  // FIXME(https://bitwarden.atlassian.net/browse/CL-903): Migrate to Signals
-  // eslint-disable-next-line @angular-eslint/prefer-signals
-  @Input({ required: true }) config: SendFormConfig;
+  readonly configInput = input.required<SendFormConfig>();
+  config: SendFormConfig;
 
   /**
    * Optional submit button that will be disabled or marked as loading when the form is submitting.
@@ -91,6 +97,17 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
   // eslint-disable-next-line @angular-eslint/prefer-signals
   @Input()
   submitBtn?: ButtonComponent;
+
+  protected readonly editing = input<boolean>();
+  private readonly environment = toSignal(this.envService.environment$);
+  protected readonly sendLink = computed(() => {
+    return (
+      this.environment().getSendUrl() +
+      this.originalSendView.accessId +
+      "/" +
+      this.originalSendView.urlB64Key
+    );
+  });
 
   /**
    * Event emitted when the send is created successfully.
@@ -135,15 +152,16 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
   SendType = SendType;
 
   ngAfterViewInit(): void {
-    if (this.submitBtn) {
-      this.bitSubmit.loading$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((loading) => {
+    this.bitSubmit.loading$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((loading) => {
+      if (this.submitBtn) {
         this.submitBtn.loading.set(loading);
-      });
-
-      this.bitSubmit.disabled$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((disabled) => {
+      }
+    });
+    this.bitSubmit.disabled$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((disabled) => {
+      if (this.submitBtn) {
         this.submitBtn.disabled.set(disabled);
-      });
-    }
+      }
+    });
   }
 
   /**
@@ -165,21 +183,6 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
    */
   patchSend(updateFn: (current: SendView) => SendView): void {
     this.updatedSendView = updateFn(this.updatedSendView);
-  }
-
-  /**
-   * We need to re-initialize the form when the config is updated.
-   */
-  async ngOnChanges() {
-    // Avoid re-initializing the form on the first change detection cycle.
-    if (this._firstInitialized) {
-      await this.init();
-    }
-  }
-
-  async ngOnInit() {
-    await this.init();
-    this._firstInitialized = true;
   }
 
   async init() {
@@ -212,7 +215,14 @@ export class SendFormComponent implements AfterViewInit, OnInit, OnChanges, Send
     private addEditFormService: SendFormService,
     private toastService: ToastService,
     private i18nService: I18nService,
-  ) {}
+    private envService: EnvironmentService,
+  ) {
+    // We need to reinitialize the form any time the config input changes
+    effect(() => {
+      this.config = this.configInput();
+      void this.init();
+    });
+  }
 
   onFileSelected(file: File): void {
     this.file = file;
