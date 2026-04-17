@@ -25,15 +25,41 @@ tables.
 
 ```html
 <button type="button" bitMenuItem>
-  <i class="bwi bwi-key" slot="start"></i>
+  <bit-icon class="bwi-key" slot="start" />
   Menu item with icons
-  <i class="bwi bwi-angle-right" slot="end"></i>
+  <bit-icon class="bwi-angle-right" slot="end" />
 </button>
 ```
 
+## Action Menus
+
+Action menus are used used for contextual actions such as edit, delete, copy, and similar
+operations.
+
+- Support optional leading icons and a danger-action variant for destructive operations.
+- If using leading icons, all menu items must have a leading icon; otherwise, no menu items should
+  have a leading icon.
+- Default width is 200px, max width is 400px, and max height is 400px.
+- Scrolling may occur at sizes below 400px due to screen height or other vertical size limitations.
+
+<Canvas of={stories.ActionMenu} />
+
+## Why do we have different affordances for filter menus and input menus?
+
+Filter menus refine the data visible in the current view, while input menus set the value of a form
+input.
+
+Because filters directly affect visible content and are often adjusted iteratively, they benefit
+from explicit selection affordances. Radio buttons and checkboxes clearly communicate selection
+rules and active state.
+
+Input menus, on the other hand, display selected values in the field itself and do not typically
+require iterative in-menu scanning. Subtle checkmarks and background highlights reinforce the
+field’s value rather than compete with it.
+
 ## Accessibility
 
-Follow WCAG AA best practices. Example: Insure the triggering element has `aria-haspopup="true"`
+Follow WCAG AA best practices. Example: Ensure the triggering element has `aria-haspopup="menu"`
 prior to being clicked and `aria-expanded="true"` after the user clicks the element.
 
 User should be able to navigate the opened menu via the up and down arrow keys and close the menu

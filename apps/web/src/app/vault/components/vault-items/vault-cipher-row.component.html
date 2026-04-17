@@ -106,6 +106,16 @@
     ></button>
   }
   <bit-menu #corruptedCipherOptions>
+    <button
+      bitMenuItem
+      variant="danger"
+      *ngIf="canDeleteCipher"
+      (click)="deleteCipher()"
+      type="button"
+    >
+      <bit-icon name="bwi-trash" slot="start" />
+      {{ (isDeleted ? "permanentlyDelete" : "delete") | i18n }}
+    </button>
     @if (canDeleteCipher) {
       <button bitMenuItem (click)="deleteCipher()" type="button">
         <span class="tw-text-danger">
@@ -266,12 +276,11 @@
           {{ "restore" | i18n }}
         </button>
       }
+
       @if (canDeleteCipher) {
-        <button bitMenuItem (click)="deleteCipher()" type="button">
-          <span class="tw-text-danger">
-            <i class="bwi bwi-fw bwi-trash" aria-hidden="true"></i>
-            {{ (isDeleted ? "permanentlyDelete" : "delete") | i18n }}
-          </span>
+        <button bitMenuItem variant="danger" (click)="deleteCipher()" type="button">
+          <bit-icon name="bwi-trash" slot="start" />
+          {{ (isDeleted ? "permanentlyDelete" : "delete") | i18n }}
         </button>
       }
     </bit-menu>
