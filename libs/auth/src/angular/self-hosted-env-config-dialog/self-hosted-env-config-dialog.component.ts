@@ -61,7 +61,7 @@ function onlyHttpsValidator(): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
     const url = control.value as string;
 
-    if (url && !url.startsWith("https://") && !platformUtilsService.isDev()) {
+    if (url && url.startsWith("http://") && !platformUtilsService.isDev()) {
       return {
         onlyHttpsAllowed: {
           message: i18nService.t("selfHostedEnvMustUseHttps"),
@@ -71,6 +71,13 @@ function onlyHttpsValidator(): ValidatorFn {
 
     return null; // valid
   };
+}
+
+function normalizeUrl(url: string): string {
+  if (url && !url.startsWith("http://") && !url.startsWith("https://")) {
+    return "https://" + url;
+  }
+  return url;
 }
 
 /**
@@ -187,6 +194,15 @@ export class SelfHostedEnvConfigDialogComponent implements OnInit, OnDestroy {
   submit = async () => {
     this.formGroup.markAllAsTouched();
     this.showErrorSummary = false;
+
+    ["baseUrl", "webVaultUrl", "apiUrl", "identityUrl", "iconsUrl", "notificationsUrl"].forEach(
+      (field) => {
+        const control = this.formGroup.get(field);
+        if (control?.value) {
+          control.setValue(normalizeUrl(control.value), { emitEvent: false });
+        }
+      },
+    );
 
     if (this.formGroup.invalid) {
       this.showErrorSummary = Boolean(this.formGroup.errors?.["atLeastOneUrlIsRequired"]);
