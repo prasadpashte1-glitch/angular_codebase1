@@ -112,8 +112,11 @@ export class OrganizationWarningsService {
 
   getResellerRenewalWarning$ = (
     organization: Organization,
-  ): Observable<OrganizationResellerRenewalWarning | null> =>
-    this.getWarning$(organization, (response) => response.resellerRenewal).pipe(
+  ): Observable<OrganizationResellerRenewalWarning | null> => {
+    if (organization.exemptFromBillingAutomation) {
+      return of(null);
+    }
+    return this.getWarning$(organization, (response) => response.resellerRenewal).pipe(
       map((warning) => {
         if (!warning) {
           return null;
@@ -143,6 +146,7 @@ export class OrganizationWarningsService {
         }
       }),
     );
+  };
 
   getTaxIdWarning$ = (organization: Organization): Observable<TaxIdWarningType | null> =>
     merge(
