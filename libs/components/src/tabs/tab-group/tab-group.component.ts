@@ -1,25 +1,41 @@
 import { FocusKeyManager } from "@angular/cdk/a11y";
-import { coerceNumberProperty } from "@angular/cdk/coercion";
 import { NgTemplateOutlet } from "@angular/common";
 import {
   AfterContentChecked,
   AfterViewInit,
   Component,
-  EventEmitter,
-  Input,
-  Output,
+  afterNextRender,
   contentChild,
   contentChildren,
   effect,
   input,
+  model,
+  output,
+  viewChild,
   viewChildren,
   inject,
   DestroyRef,
+  ElementRef,
+  Injector,
+  signal,
+  computed,
+  ChangeDetectionStrategy,
 } from "@angular/core";
 
+import { I18nPipe } from "@bitwarden/ui-common";
+
+import { BerryComponent } from "../../berry";
+import { IconModule } from "../../icon";
+import { MenuModule } from "../../menu";
 import { TabHeaderComponent } from "../shared/tab-header.component";
 import { TabListContainerDirective } from "../shared/tab-list-container.directive";
 import { TabListItemDirective } from "../shared/tab-list-item.directive";
+import {
+  TAB_LABEL_CONTENT_CLASSES,
+  computeTabOverflow,
+  measureMoreButtonWidth,
+  measureTabWidths,
+} from "../shared/tab-utils";
 
 import { TabBodyComponent } from "./tab-body.component";
 import { TabComponent } from "./tab.component";
@@ -27,24 +43,30 @@ import { TabComponent } from "./tab.component";
 /** Used to generate unique ID's for each tab component */
 let nextId = 0;
 
-// FIXME(https://bitwarden.atlassian.net/browse/CL-764): Migrate to OnPush
-// eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection
 @Component({
   selector: "bit-tab-group",
   templateUrl: "./tab-group.component.html",
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     NgTemplateOutlet,
     TabHeaderComponent,
     TabListContainerDirective,
     TabListItemDirective,
     TabBodyComponent,
+    BerryComponent,
+    IconModule,
+    MenuModule,
+    I18nPipe,
   ],
 })
 export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
+  protected readonly tabLabelContentClasses = TAB_LABEL_CONTENT_CLASSES;
+
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly resizeObserver: ResizeObserver;
 
   private readonly _groupId: number;
-  private _indexToSelect: number | null = 0;
 
   /**
    * Aria label for the tab list menu
@@ -53,7 +75,7 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
 
   /**
    * Keep the content of off-screen tabs in the DOM.
-   * Useful for keeping <audio> or <video> elements from re-initializing
+   * Useful for keeping `audio` or `video` elements from re-initializing
    * after navigating between tabs.
    */
   readonly preserveContent = input(false);
@@ -64,55 +86,86 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
   protected readonly tabs = contentChildren(TabComponent);
   readonly tabLabels = viewChildren(TabListItemDirective);
 
-  /** The index of the active tab. */
-  // TODO: Skipped for signal migration because:
-  //  Accessor inputs cannot be migrated as they are too complex.
-  // FIXME(https://bitwarden.atlassian.net/browse/CL-903): Migrate to Signals
-  // eslint-disable-next-line @angular-eslint/prefer-signals
-  @Input()
-  get selectedIndex(): number | null {
-    return this._selectedIndex;
-  }
-  set selectedIndex(value: number) {
-    this._indexToSelect = coerceNumberProperty(value, null);
-  }
-  private _selectedIndex: number | null = null;
+  private readonly tabHeader = viewChild.required(TabHeaderComponent, { read: ElementRef });
+  private readonly tabHeaderWidth = signal(0);
 
-  /** Output to enable support for two-way binding on `[(selectedIndex)]` */
-  // FIXME(https://bitwarden.atlassian.net/browse/CL-903): Migrate to Signals
-  // eslint-disable-next-line @angular-eslint/prefer-output-emitter-ref
-  @Output() readonly selectedIndexChange: EventEmitter<number> = new EventEmitter<number>();
+  private readonly moreButton = viewChild.required<ElementRef>("moreButton");
+
+  /** Cached tab widths measured before any hiding, keyed by index. */
+  private readonly tabWidths = signal<number[]>([]);
+
+  /** Cached More button width measured before any hiding. */
+  private readonly moreButtonWidth = signal(0);
+
+  /** Whether the tab list has been rendered. Used to hide or display tab list container, preventing layout shifts. */
+  protected readonly tabListRendered = signal(false);
+
+  /** Determines which tabs are displayed and which overflow into the "More" menu. */
+  protected readonly sortedTabs = computed(() =>
+    computeTabOverflow(
+      this.tabs().length,
+      this.tabListRendered(),
+      this.tabWidths(),
+      this.tabHeaderWidth(),
+      this.moreButtonWidth(),
+      this.selectedIndex(),
+    ),
+  );
+
+  /** The index of the active tab. Supports two-way binding via `[(selectedIndex)]`. */
+  readonly selectedIndex = model(0);
+
+  private readonly _selectedIndex = signal<number | null>(null);
 
   /** Event emitted when the tab selection has changed. */
-  // FIXME(https://bitwarden.atlassian.net/browse/CL-903): Migrate to Signals
-  // eslint-disable-next-line @angular-eslint/prefer-output-emitter-ref
-  @Output() readonly selectedTabChange: EventEmitter<BitTabChangeEvent> =
-    new EventEmitter<BitTabChangeEvent>();
+  readonly selectedTabChange = output<BitTabChangeEvent>();
 
   /**
    * Focus key manager for keeping tab controls accessible.
    * https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/tablist_role#keyboard_interactions
    */
-  keyManager?: FocusKeyManager<TabListItemDirective>;
+  readonly keyManager = signal<FocusKeyManager<TabListItemDirective> | undefined>(undefined);
 
   constructor() {
     this._groupId = nextId++;
+    this.resizeObserver = new ResizeObserver((entries) =>
+      this.tabHeaderWidth.set(entries[0].contentBoxSize[0].inlineSize),
+    );
+
+    afterNextRender(() => {
+      // Measure tab widths and more button width after fonts have loaded to ensure accurate measurements
+      void document.fonts.ready.then(() => {
+        this.moreButtonWidth.set(measureMoreButtonWidth(this.moreButton().nativeElement));
+        this.tabWidths.set(
+          measureTabWidths(
+            this.tabLabels()
+              // Exclude the More button (last item) — it's measured separately
+              .slice(0, -1)
+              .map((tab) => tab.elementRef.nativeElement),
+          ),
+        );
+        this.tabListRendered.set(true);
+      });
+      this.resizeObserver.observe(this.tabHeader().nativeElement);
+      this.destroyRef.onDestroy(() => this.resizeObserver.disconnect());
+    });
 
     effect(() => {
-      const indexToSelect = this._clampTabIndex(this._indexToSelect ?? 0);
+      const indexToSelect = this._clampTabIndex(this.selectedIndex());
 
       // If the selected tab didn't explicitly change, keep the previously
       // selected tab selected/active
-      if (indexToSelect === this._selectedIndex) {
+      if (indexToSelect === this._selectedIndex()) {
         const tabs = this.tabs();
         let selectedTab: TabComponent | undefined;
 
         for (let i = 0; i < tabs.length; i++) {
-          if (tabs[i].isActive) {
-            // Set both _indexToSelect and _selectedIndex to avoid firing a change
+          if (tabs[i].isActive()) {
+            // Set both selectedIndex and _selectedIndex to avoid firing a change
             // event which could cause an infinite loop if adding a tab within the
-            // selectedIndexChange event
-            this._indexToSelect = this._selectedIndex = i;
+            // selectedIndex change event
+            this.selectedIndex.set(i);
+            this._selectedIndex.set(i);
             selectedTab = tabs[i];
             break;
           }
@@ -121,7 +174,7 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
         // No active tab found and a tab does exist means the active tab
         // was removed, so a new active tab must be set manually
         if (!selectedTab && tabs[indexToSelect]) {
-          tabs[indexToSelect].isActive = true;
+          tabs[indexToSelect].isActive.set(true);
           this.selectedTabChange.emit({
             index: indexToSelect,
             tab: tabs[indexToSelect],
@@ -140,7 +193,7 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
   }
 
   selectTab(index: number) {
-    this.selectedIndex = index;
+    this.selectedIndex.set(index);
   }
 
   /**
@@ -148,10 +201,11 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
    * should be currently selected.
    */
   ngAfterContentChecked(): void {
-    const indexToSelect = (this._indexToSelect = this._clampTabIndex(this._indexToSelect ?? 0));
+    const indexToSelect = this._clampTabIndex(this.selectedIndex());
+    this.selectedIndex.set(indexToSelect);
 
-    if (this._selectedIndex != indexToSelect) {
-      const isFirstRun = this._selectedIndex == null;
+    if (this._selectedIndex() != indexToSelect) {
+      const isFirstRun = this._selectedIndex() == null;
 
       if (!isFirstRun) {
         this.selectedTabChange.emit({
@@ -165,24 +219,30 @@ export class TabGroupComponent implements AfterContentChecked, AfterViewInit {
       // FIXME: Verify that this floating promise is intentional. If it is, add an explanatory comment and ensure there is proper error handling.
       // eslint-disable-next-line @typescript-eslint/no-floating-promises
       Promise.resolve().then(() => {
-        this.tabs().forEach((tab, index) => (tab.isActive = index === indexToSelect));
-
-        if (!isFirstRun) {
-          this.selectedIndexChange.emit(indexToSelect);
-        }
+        this.tabs().forEach((tab, index) => tab.isActive.set(index === indexToSelect));
       });
 
       // Manually update the _selectedIndex and keyManager active item
-      this._selectedIndex = indexToSelect;
-      this.keyManager?.setActiveItem(indexToSelect);
+      this._selectedIndex.set(indexToSelect);
+      this.keyManager()?.setActiveItem(indexToSelect);
     }
   }
 
   ngAfterViewInit(): void {
-    this.keyManager = new FocusKeyManager(this.tabLabels())
+    // Pass the signal (not a snapshot) so the key manager always sees the current set of displayed tabs.
+    const km = new FocusKeyManager(this.tabLabels, this.injector)
       .withHorizontalOrientation("ltr")
       .withWrap()
-      .withHomeAndEnd();
+      .withHomeAndEnd()
+      // Skip disabled and hidden tabs to allow focus to move to "More" button on keyboard navigation
+      .skipPredicate((item) => item.disabled || item.elementRef.nativeElement.hidden);
+
+    // Sync the key manager's active item with the already-selected tab.
+    // ngAfterContentChecked (which calls setActiveItem) runs before ngAfterViewInit,
+    // so the key manager is always initialized with activeItemIndex = -1 without this.
+    km.updateActiveItem(this._selectedIndex() ?? 0);
+
+    this.keyManager.set(km);
   }
 
   private _clampTabIndex(index: number): number {

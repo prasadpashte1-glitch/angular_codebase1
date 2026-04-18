@@ -4865,6 +4865,9 @@
   "userVerificationFailed": {
     "message": "User verification failed."
   },
+  "more": {
+    "message": "More"
+  },
   "discardEdits": {
     "message": "Discard edits"
   },
