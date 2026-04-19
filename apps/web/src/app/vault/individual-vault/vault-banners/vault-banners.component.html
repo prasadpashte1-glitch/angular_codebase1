@@ -10,7 +10,7 @@
 @if (visibleBanners.includes(VisibleVaultBanner.OutdatedBrowser)) {
   <bit-banner
     id="update-browser-banner"
-    bannerType="warning"
+    variant="warning"
     (onClose)="dismissBanner(VisibleVaultBanner.OutdatedBrowser)"
   >
     {{ "updateBrowserDesc" | i18n }}
@@ -29,7 +29,7 @@
 @if (visibleBanners.includes(VisibleVaultBanner.PendingAuthRequest)) {
   <bit-banner
     id="pending-auth-request-banner"
-    bannerType="info"
+    variant="primary"
     icon="bwi-info-circle"
     (onClose)="dismissBanner(VisibleVaultBanner.PendingAuthRequest)"
   >

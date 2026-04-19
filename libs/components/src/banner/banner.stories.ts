@@ -3,6 +3,7 @@ import { Meta, moduleMetadata, StoryObj } from "@storybook/angular";
 import { I18nService } from "@bitwarden/common/platform/abstractions/i18n.service";
 
 import { formatArgsForCodeSnippet } from "../../../../.storybook/format-args-for-code-snippet";
+import { ButtonModule } from "../button";
 import { IconButtonModule } from "../icon-button";
 import { LinkModule } from "../link";
 import { I18nMockService } from "../utils/i18n-mock.service";
@@ -14,7 +15,7 @@ export default {
   component: BannerComponent,
   decorators: [
     moduleMetadata({
-      imports: [IconButtonModule, LinkModule],
+      imports: [ButtonModule, IconButtonModule, LinkModule],
       providers: [
         {
           provide: I18nService,
@@ -31,11 +32,11 @@ export default {
   parameters: {
     design: {
       type: "figma",
-      url: "https://www.figma.com/design/Zt3YSeb6E6lebAffrNLa0h/Tailwind-Component-Library?node-id=16329-26720&t=b5tDKylm5sWm2yKo-4",
+      url: "https://www.figma.com/design/rKUVGKb7Kw3d6YGoQl6Ho7/Flowbite-Component-Mapping?node-id=31783-38719",
     },
   },
   args: {
-    bannerType: "warning",
+    variant: "primary",
     showClose: true,
   },
   argTypes: {
@@ -45,84 +46,205 @@ export default {
 
 type Story = StoryObj<BannerComponent>;
 
-export const Base: Story = {
+export const BannerBase: Story = {
   render: (args) => {
     return {
       props: args,
       template: /*html*/ `
         <bit-banner ${formatArgsForCodeSnippet<BannerComponent>(args)}>
-          Content Really Long Text Lorem Ipsum Ipsum Ipsum
-          <button type="button" bitLink linkType="secondary">Button</button>
+          Bitwarden is the most trusted password manager. <a bitLink [linkType]="variant">Click me</a>
         </bit-banner>
       `,
     };
   },
-};
-
-export const Premium: Story = {
-  ...Base,
   args: {
-    bannerType: "premium",
+    variant: "primary",
+    showClose: true,
   },
 };
 
-export const Info: Story = {
-  ...Base,
+export const BannerBaseLargeText: Story = {
+  render: (args) => {
+    return {
+      props: args,
+      template: /*html*/ `
+        <bit-banner ${formatArgsForCodeSnippet<BannerComponent>(args)}>
+          Bitwarden is the most trusted password manager for individuals, teams, and enterprises worldwide. We help you securely create, store, and manage strong, unique passwords for all your accounts, keeping your entire digital life safe and well organized. <a bitLink [linkType]="variant">Click me</a>
+        </bit-banner>
+      `,
+    };
+  },
   args: {
-    bannerType: "info",
+    variant: "primary",
+    showClose: true,
   },
 };
 
-export const Warning: Story = {
-  ...Base,
+export const TitleBannerBase: Story = {
+  render: (args) => {
+    return {
+      props: args,
+      template: /*html*/ `
+        <bit-banner
+          [variant]="variant"
+          [showClose]="showClose"
+          title="Integration is the key"
+        >
+          Bitwarden is the most trusted password manager. With many tools to make your work even more efficient.
+          <ng-container slot="actions">
+            <button bitButton type="button" [buttonType]="variant + 'Outline'" size="small">Cancel</button>
+            <button bitButton type="button" [buttonType]="variant" size="small">Continue</button>
+          </ng-container>
+        </bit-banner>
+      `,
+    };
+  },
   args: {
-    bannerType: "warning",
+    variant: "primary",
+    showClose: true,
   },
 };
 
-export const Danger: Story = {
-  ...Base,
+export const TitleBannerBaseLargeText: Story = {
+  render: (args) => {
+    return {
+      props: args,
+      template: /*html*/ `
+        <bit-banner
+          [variant]="variant"
+          [showClose]="showClose"
+          title="Integration is the key"
+        >
+          Bitwarden is the most trusted password manager for individuals, teams, and enterprises worldwide. We help you securely create, store, and manage strong, unique passwords for all your accounts, keeping your entire digital life safe and well organized.
+          <ng-container slot="actions">
+            <button bitButton type="button" [buttonType]="variant + 'Outline'" size="small">Cancel</button>
+            <button bitButton type="button" [buttonType]="variant" size="small">Continue</button>
+          </ng-container>
+        </bit-banner>
+      `,
+    };
+  },
   args: {
-    bannerType: "danger",
+    variant: "primary",
+    showClose: true,
   },
 };
 
-export const HideClose: Story = {
-  ...Base,
-  args: {
-    showClose: false,
-  },
-};
-
-export const Stacked: Story = {
-  args: {},
+export const BannerSimple: Story = {
   render: (args) => ({
     props: args,
-    template: `
-      <bit-banner bannerType="premium" (onClose)="onClose($event)">
-        Bruce
+    template: /*html*/ `
+      <bit-banner ${formatArgsForCodeSnippet<BannerComponent>(args)}>
+        Bitwarden is the most trusted password manager for individuals and teams.
       </bit-banner>
-      <bit-banner bannerType="premium" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="warning" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="warning" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="danger" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="danger" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="info" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      <bit-banner bannerType="info" (onClose)="onClose($event)">
-        Bruce
-      </bit-banner>
-      `,
+    `,
   }),
+  args: {
+    variant: "primary",
+    showClose: true,
+  },
+};
+
+export const BannerSimpleLargeText: Story = {
+  render: (args) => ({
+    props: args,
+    template: /*html*/ `
+      <bit-banner ${formatArgsForCodeSnippet<BannerComponent>(args)}>
+        Bitwarden is the most trusted password manager for individuals, teams, and enterprises worldwide. We help you securely create, store, and manage strong, unique passwords for all your accounts, keeping your entire digital life safe and well organized.
+      </bit-banner>
+    `,
+  }),
+  args: {
+    variant: "primary",
+    showClose: true,
+  },
+};
+
+export const AllVariantsNoTitle: Story = {
+  render: () => ({
+    template: /*html*/ `
+      <div class="tw-flex tw-flex-col tw-gap-4">
+        @for (v of variants; track v) {
+          <bit-banner [variant]="v" [showClose]="true">
+            Bitwarden is the most trusted password manager. <a bitLink [linkType]="v">Learn more</a>
+          </bit-banner>
+        }
+      </div>
+    `,
+    props: {
+      variants: ["primary", "success", "warning", "danger"],
+    },
+  }),
+};
+
+export const AllVariantsWithTitle: Story = {
+  render: () => ({
+    template: /*html*/ `
+      <div class="tw-flex tw-flex-col tw-gap-4">
+        @for (v of variants; track v) {
+          <bit-banner [variant]="v" [showClose]="true" title="Integration is the key">
+            You can integrate Bitwarden with many tools. <a bitLink [linkType]="v">Learn more</a>
+            <ng-container slot="actions">
+              <button bitButton type="button" [buttonType]="v + 'Outline'" size="small">Cancel</button>
+              <button bitButton type="button" [buttonType]="v" size="small">Continue</button>
+            </ng-container>
+          </bit-banner>
+        }
+      </div>
+    `,
+    props: {
+      variants: ["primary", "success", "warning", "danger"],
+    },
+  }),
+};
+
+export const AllVariantsCustomIcon: Story = {
+  render: () => ({
+    template: /*html*/ `
+      <div class="tw-flex tw-flex-col tw-gap-4">
+        @for (v of variants; track v) {
+          <bit-banner [variant]="v" [showClose]="true" icon="bwi-star" title="Custom icon example">
+            Bitwarden is the most trusted password manager. With many tools to make your work even more efficient.
+            <ng-container slot="actions">
+              <button bitButton type="button" [buttonType]="v + 'Outline'" size="small">Cancel</button>
+              <button bitButton type="button" [buttonType]="v" size="small">Continue</button>
+            </ng-container>
+          </bit-banner>
+        }
+      </div>
+    `,
+    props: {
+      variants: ["primary", "success", "warning", "danger"],
+    },
+  }),
+};
+
+export const NoIcon: Story = {
+  render: (args) => ({
+    props: args,
+    template: /*html*/ `
+      <bit-banner [variant]="variant" [showClose]="showClose" [icon]="null">
+        Bitwarden is the most trusted password manager for individuals and teams.
+      </bit-banner>
+    `,
+  }),
+  args: {
+    variant: "primary",
+    showClose: true,
+  },
+};
+
+export const NoIconLargeText: Story = {
+  render: (args) => ({
+    props: args,
+    template: /*html*/ `
+      <bit-banner [variant]="variant" [showClose]="showClose" [icon]="null">
+        Bitwarden is the most trusted password manager for individuals, teams, and enterprises worldwide. We help you securely create, store, and manage strong, unique passwords for all your accounts, keeping your entire digital life safe and well organized.
+      </bit-banner>
+    `,
+  }),
+  args: {
+    variant: "primary",
+    showClose: true,
+  },
 };
